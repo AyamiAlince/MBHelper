@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="MBHelper.Settings.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="MBHelper">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- custom title bar -->
+        <Grid x:Name="AppTitleBar" Padding="18,0,0,0">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Image x:Name="TitleIcon" Width="18" Height="18" VerticalAlignment="Center" />
+                <TextBlock Text="MBHelper" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+                <TextBlock x:Name="TitleModel" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </StackPanel>
+        </Grid>
+
+        <NavigationView x:Name="Nav" Grid.Row="1"
+                        PaneDisplayMode="Left" IsBackButtonVisible="Collapsed" IsSettingsVisible="False"
+                        IsPaneToggleButtonVisible="False" OpenPaneLength="232" IsTitleBarAutoPaddingEnabled="False"
+                        SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="NavHome" Content="Главная" Tag="home">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Клавиши" Tag="keys">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE765;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Уведомления" Tag="osd">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEA8F;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Система" Tag="system">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Grid MaxWidth="1000" Padding="36,12,36,36" HorizontalAlignment="Stretch">
+
+                    <!-- ===================== HOME ===================== -->
+                    <StackPanel x:Name="PageHome" Spacing="4">
+                        <TextBlock Text="Главная" Style="{StaticResource PageTitleStyle}" />
+
+                        <InfoBar x:Name="BiosBar" Severity="Error" IsClosable="False" IsOpen="False"
+                                 Title="BIOS-интерфейс недоступен"
+                                 Message="Лимит заряда и Fn-Lock не работают. Запустите MBHelper с правами администратора." />
+
+                        <!-- battery -->
+                        <Border Style="{StaticResource CardStyle}" Padding="24,20,24,20">
+                            <Grid ColumnSpacing="24">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon x:Name="BatteryGlyph" Glyph="&#xEBA5;" FontSize="44" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <TextBlock x:Name="BatteryPercent" Text="—" Style="{StaticResource TitleLargeTextBlockStyle}" />
+                                        <TextBlock x:Name="BatteryState" VerticalAlignment="Bottom" Margin="0,0,0,8"
+                                                   Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                    <ProgressBar x:Name="BatteryBar" Maximum="100" Value="0" />
+                                    <TextBlock x:Name="LimitText" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- performance mode -->
+                        <TextBlock Text="Режим работы" Style="{StaticResource SectionHeaderStyle}" />
+                        <InfoBar x:Name="PlanBar" Severity="Warning" IsClosable="False" IsOpen="False"
+                                 Title="Нужна схема электропитания «Сбалансированная»"
+                                 Message="Режимы Windows работают только с ней. Выберите её в «Панель управления → Электропитание»." />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="ModeEco" Tag="Eco" Click="Mode_Click" Style="{StaticResource ModeTileStyle}">
+                                <StackPanel Spacing="6">
+                                    <FontIcon Glyph="&#xEC0A;" FontSize="22" HorizontalAlignment="Left" />
+                                    <TextBlock Text="Экономия" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Тише и дольше от батареи" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="ModeBalanced" Grid.Column="1" Tag="Balanced" Click="Mode_Click" Style="{StaticResource ModeTileStyle}">
+                                <StackPanel Spacing="6">
+                                    <FontIcon Glyph="&#xEC49;" FontSize="22" HorizontalAlignment="Left" />
+                                    <TextBlock Text="Баланс" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Обычная работа" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="ModePerformance" Grid.Column="2" Tag="Performance" Click="Mode_Click" Style="{StaticResource ModeTileStyle}">
+                                <StackPanel Spacing="6">
+                                    <FontIcon Glyph="&#xE945;" FontSize="22" HorizontalAlignment="Left" />
+                                    <TextBlock Text="Производительность" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Максимум мощности процессора" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </Grid>
+
+                        <!-- firmware mode (Fn+P): read and set through the BIOS; the badge is the fallback when it does not answer -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,4,0,0">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE765;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Режим ноутбука (Fn+P)" />
+                                    <TextBlock x:Name="FnPDesc" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ComboBox x:Name="FnPCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center" Visibility="Collapsed"
+                                          SelectionChanged="FnPCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Обычный" Tag="0" />
+                                    <ComboBoxItem Content="Производительность" Tag="1" />
+                                    <ComboBoxItem x:Name="FnPHunterItem" Content="Hunter" Tag="3" Visibility="Collapsed" />
+                                </ComboBox>
+                                <Border x:Name="FnPBadge" Grid.Column="2" CornerRadius="12" Padding="14,5,14,6" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon x:Name="FnPGlyph" Glyph="&#xE945;" FontSize="14" />
+                                        <TextBlock x:Name="FnPText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- sensors (BIOS) -->
+                        <TextBlock x:Name="SensorsHeader" Text="Датчики" Style="{StaticResource SectionHeaderStyle}" Visibility="Collapsed" />
+                        <Border x:Name="SensorsCard" Style="{StaticResource CardStyle}" Padding="24,16,24,16" Visibility="Collapsed">
+                            <!-- a row of tiles: sensors the BIOS does not report are collapsed and take no space -->
+                            <StackPanel Orientation="Horizontal" Spacing="56">
+                                <StackPanel x:Name="SensorCpu" Spacing="2" Visibility="Collapsed">
+                                    <TextBlock x:Name="SensorCpuValue" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
+                                    <TextBlock Text="Процессор" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <StackPanel x:Name="SensorGpu" Spacing="2" Visibility="Collapsed">
+                                    <TextBlock x:Name="SensorGpuValue" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
+                                    <TextBlock Text="Видеоядро" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <StackPanel x:Name="SensorBattery" Spacing="2" Visibility="Collapsed">
+                                    <TextBlock x:Name="SensorBatteryValue" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
+                                    <TextBlock Text="Батарея" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <StackPanel x:Name="SensorFan1" Spacing="2" Visibility="Collapsed">
+                                    <TextBlock x:Name="SensorFan1Value" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
+                                    <TextBlock x:Name="SensorFan1Label" Text="Вентилятор" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <StackPanel x:Name="SensorFan2" Spacing="2" Visibility="Collapsed">
+                                    <TextBlock x:Name="SensorFan2Value" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
+                                    <TextBlock Text="Вентилятор 2" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- battery limit -->
+                        <TextBlock Text="Батарея" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE83E;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Лимит заряда" />
+                                    <TextBlock Text="Батарея служит дольше, если не держать её на 100%. Значение хранится в BIOS." Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ComboBox x:Name="ChargeCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center"
+                                          SelectionChanged="ChargeCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Без ограничения" Tag="0-100" />
+                                    <ComboBoxItem Content="До 90% (дозаряд с 70%)" Tag="70-90" />
+                                    <ComboBoxItem Content="До 80% (дозаряд с 50%)" Tag="50-80" />
+                                    <ComboBoxItem Content="До 70% (дозаряд с 40%)" Tag="40-70" />
+                                    <ComboBoxItem Content="Свой диапазон…" Tag="custom" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+                        <Border x:Name="CustomChargeCard" Style="{StaticResource CardStyle}" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="36,0,0,0">
+                                <TextBlock Text="Начинать зарядку ниже" VerticalAlignment="Center" />
+                                <NumberBox x:Name="CustomStart" Minimum="0" Maximum="95" SmallChange="5" LargeChange="10" Value="70"
+                                           SpinButtonPlacementMode="Compact" Width="96" />
+                                <TextBlock Text="% и заряжать до" VerticalAlignment="Center" />
+                                <NumberBox x:Name="CustomEnd" Minimum="5" Maximum="100" SmallChange="5" LargeChange="10" Value="90"
+                                           SpinButtonPlacementMode="Compact" Width="96" />
+                                <TextBlock Text="%" VerticalAlignment="Center" />
+                                <Button Content="Применить" Style="{StaticResource AccentButtonStyle}" Click="CustomApply_Click" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE945;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Ускорение зарядки" />
+                                    <TextBlock x:Name="TurboText" Text="Заряжает быстрее от штатного адаптера HONOR. Та же команда BIOS, что в PC Manager." Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="TurboSwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                              Toggled="Turbo_Toggled" />
+                            </Grid>
+                        </Border>
+
+                        <!-- power -->
+                        <TextBlock Text="Питание" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE7E8;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Включаться при открытии крышки" />
+                                    <TextBlock x:Name="LidText" Text="Выключенный ноутбук включится сам, как только его откроют. Настройка хранится в BIOS." Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="LidSwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                              Toggled="Lid_Toggled" />
+                            </Grid>
+                        </Border>
+
+                        <!-- keyboard -->
+                        <TextBlock Text="Клавиатура" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE72E;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Fn-Lock" />
+                                    <TextBlock Text="F1–F12 работают без нажатия Fn, а громкость и прочее — вместе с Fn" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="FnLockSwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                              Toggled="FnLock_Toggled" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== KEYS ===================== -->
+                    <StackPanel x:Name="PageKeys" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="Клавиши" Style="{StaticResource PageTitleStyle}" />
+                        <TextBlock Style="{StaticResource RowDescStyle}" Margin="1,0,0,12"
+                                   Text="Здесь только клавиши, которые этот ноутбук присылает через BIOS. Нажмите клавишу, и её строка подсветится. Кнопки HONOR, громкость, микрофон и камеру можно переназначить." />
+                        <TextBlock x:Name="KeysEmpty" Style="{StaticResource BodyTextBlockStyle}" Margin="1,8,0,8" Visibility="Collapsed"
+                                   Text="Пока ни одна клавиша не нажималась. Нажмите любую Fn-клавишу, и она появится здесь." />
+                        <StackPanel x:Name="KeyRows" Spacing="4" />
+                        <TextBlock x:Name="CommonKeysHeader" Text="Общие" Style="{StaticResource SectionHeaderStyle}" />
+                        <StackPanel x:Name="CommonKeyRows" Spacing="4" />
+                        <InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Margin="0,16,0,0"
+                                 Title="Камера (F8)"
+                                 Message="Пока PC Manager установлен, F8 отключает камере питание через его службу. Без PC Manager камеру включает и выключает MBHelper: отключает само устройство в Windows, питание при этом остаётся. Перед удалением PC Manager включите камеру клавишей F8, иначе Windows её не увидит." />
+                        <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
+                                 Title="Клавиши, которых здесь нет"
+                                 Message="Если клавиша не появляется после нажатия (например F9 или F12), ноутбук отправляет её как обычную клавишу Windows, мимо BIOS, и MBHelper её не видит." />
+                    </StackPanel>
+
+                    <!-- ===================== OSD ===================== -->
+                    <StackPanel x:Name="PageOsd" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="Уведомления" Style="{StaticResource PageTitleStyle}" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE7F4;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Положение на экране" />
+                                    <TextBlock Text="Где показывать всплывающие уведомления OSD" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ComboBox x:Name="OsdPositionCombo" Grid.Column="2" MinWidth="180" VerticalAlignment="Center"
+                                          SelectionChanged="OsdPosition_SelectionChanged">
+                                    <ComboBoxItem Content="Снизу" Tag="bottom" />
+                                    <ComboBoxItem Content="По центру" Tag="center" />
+                                    <ComboBoxItem Content="Сверху" Tag="top" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE916;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Длительность" />
+                                    <TextBlock Text="Сколько секунд уведомление остаётся на экране" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <Slider x:Name="OsdSecondsSlider" Grid.Column="2" Width="200" Minimum="0.6" Maximum="5" StepFrequency="0.2"
+                                        VerticalAlignment="Center" ValueChanged="OsdSeconds_ValueChanged" />
+                                <TextBlock x:Name="OsdSecondsText" Grid.Column="3" Width="44" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE946;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Неизвестные клавиши" />
+                                    <TextBlock Text="Показывать код клавиши, которую MBHelper ещё не знает (для отладки)" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="2" Tag="ShowUnknownKeys" Toggled="ConfigToggle_Toggled" OnContent="Вкл." OffContent="Выкл." MinWidth="0" x:Name="UnknownKeysSwitch" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
+                            <Button Style="{StaticResource AccentButtonStyle}" Click="OsdDemo_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon Glyph="&#xE768;" FontSize="14" />
+                                    <TextBlock Text="Показать пример" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- ===================== SYSTEM ===================== -->
+                    <StackPanel x:Name="PageSystem" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="Система" Style="{StaticResource PageTitleStyle}" />
+
+                        <InfoBar x:Name="CoreBar" Severity="Error" IsClosable="False" IsOpen="False"
+                                 Title="Фоновая часть MBHelper не запущена"
+                                 Message="Без неё не работают Fn-клавиши и уведомления.">
+                            <InfoBar.ActionButton>
+                                <Button Content="Запустить" Click="StartCore_Click" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+                        <InfoBar x:Name="PcManagerBar" Severity="Warning" IsClosable="False" IsOpen="False"
+                                 Title="HONOR PC Manager всё ещё работает">
+                            <InfoBar.ActionButton>
+                                <Button Content="Установленные приложения" Click="OpenApps_Click" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+
+                        <StackPanel x:Name="SystemRows" Spacing="4" />
+
+                        <TextBlock Text="Обслуживание" Style="{StaticResource SectionHeaderStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Click="OpenLog_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xF0E3;" FontSize="14" /><TextBlock Text="Журнал" /></StackPanel>
+                            </Button>
+                            <Button Click="Diag_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9D9;" FontSize="14" /><TextBlock Text="Диагностика" /></StackPanel>
+                            </Button>
+                            <Button Click="OpenFolder_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE838;" FontSize="14" /><TextBlock Text="Папка настроек" /></StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <TextBlock Text="О программе" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE945;" Style="{StaticResource RowIconStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="MBHelper 2.0" />
+                                    <TextBlock x:Name="AboutText" Style="{StaticResource RowDescStyle}" IsTextSelectionEnabled="True" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </NavigationView>
+    </Grid>
+</Window>

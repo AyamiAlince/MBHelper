@@ -1,0 +1,304 @@
+using System;
+using System.Management;
+using System.Threading;
+
+namespace MBHelper
+{
+    /// <summary>
+    /// BIOS interface of Honor/Huawei laptops: ACPI WMI class root\WMI:OemWMIMethod
+    /// (GUID ABBC0F5B-8EA1-11D1-A000-C90629100000), method OemWMIfun(u8Input[64]) -> u8Output[256].
+    /// The command layout and codes below are the ones documented by the Linux kernel driver
+    /// drivers/platform/x86/huawei-wmi.c: a little-endian 64-bit command whose bytes 2..3 carry arguments;
+    /// byte 0 of the output buffer is the status (0 = OK). Requires administrator rights.
+    /// </summary>
+    static class Bios
+    {
+        public const uint FN_LOCK_GET = 0x00000604;
+        public const uint FN_LOCK_SET = 0x00000704;
+        public const uint MICMUTE_LED_SET = 0x00000B04;
+        public const uint BATTERY_THRESH_SET = 0x00001003;
+        public const uint BATTERY_THRESH_GET = 0x00001103;
+        // Not in huawei-wmi: taken from HONOR PC Manager (CommonUIManagePlugin.dll SetChargeTurboStatus /
+        // GetChargeTurboStatus, PowerPolicyPlugin.dll WmiGetChargerTurboStatus). Byte 2 of SET = 1 on / 0 off;
+        // byte 1 of the GET output = current state.
+        public const uint CHARGE_TURBO_SET = 0x00003306;
+        public const uint CHARGE_TURBO_GET = 0x00003406;
+        // Also from PC Manager (PerfModeSdk.dll PerfModeCore::*Raw, PerfCommonPlugin.dll TurboMode, HardwareSdk.dll
+        // HotInterface::GetFanSpeed, MonPowerPlugin.dll MonPowerEvent::*LidOpenPowerOnStatus, UninstallGuide.exe).
+        public const uint PERF_MODE_GET = 0x00000E04;     // output[1] = mode
+        public const uint PERF_MODE_SET = 0x00000F04;     // byte 2 = mode
+        public const uint PERF_SUPPORT_GET = 0x00001004;  // output[1]: 0x0B level 1, 0x1F level 2
+        public const uint TEMP_GET = 0x00000202;          // byte 2 = sensor; output[1] != 0 means negative, output[2] = °C
+        public const uint FAN_GET = 0x00000802;           // byte 2 = fan index; output[1..2] = RPM
+        public const uint LID_POWER_ON_SET = 0x00001D06;  // byte 2 = 1 on / 0 off
+        public const uint LID_POWER_ON_GET = 0x00001E06;  // output[1] == 1 means on
+
+        public const int MODE_NORMAL = 0, MODE_PERFORMANCE = 1, MODE_HUNTER = 3, MODE_SILENT_HUNTER = 4;
+        public const int SENSOR_CPU = 5, SENSOR_GPU = 6, SENSOR_BATTERY = 0x0E;
+
+        static readonly object sync = new object();
+        static ManagementObject instance;
+
+        static ManagementObject GetInstance()
+        {
+            if (instance != null) return instance;
+            var cls = new ManagementClass(new ManagementScope(@"root\WMI"), new ManagementPath("OemWMIMethod"), null);
+            foreach (ManagementObject mo in cls.GetInstances())
+            {
+                instance = mo;
+                break;
+            }
+            if (instance == null) throw new InvalidOperationException("OemWMIMethod instance not found");
+            return instance;
+        }
+
+        public static bool IsAvailable(out string error)
+        {
+            error = null;
+            try
+            {
+                lock (sync) GetInstance();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        static byte[] Command(uint cmd, int arg2, int arg3)
+        {
+            var b = new byte[64];
+            b[0] = (byte)cmd;
+            b[1] = (byte)(cmd >> 8);
+            b[2] = (byte)(cmd >> 16);
+            b[3] = (byte)(cmd >> 24);
+            if (arg2 >= 0) b[2] = (byte)arg2;
+            if (arg3 >= 0) b[3] = (byte)arg3;
+            return b;
+        }
+
+        /// <summary>Runs one BIOS command (retried once on a non-zero status, like the Linux driver).</summary>
+        public static byte[] Call(uint cmd, int arg2, int arg3)
+        {
+            lock (sync)
+            {
+                byte[] last = null;
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    try
+                    {
+                        var inst = GetInstance();
+                        var inParams = inst.GetMethodParameters("OemWMIfun");
+                        inParams["u8Input"] = Command(cmd, arg2, arg3);
+                        var outParams = inst.InvokeMethod("OemWMIfun", inParams, null);
+                        last = outParams["u8Output"] as byte[];
+                        if (last == null) last = new byte[256];
+                        if (last.Length > 0 && last[0] == 0) return last;
+                    }
+                    catch (ManagementException)
+                    {
+                        instance = null; // e.g. after resume; re-resolve once
+                        if (attempt == 1) throw;
+                    }
+                }
+                return last;
+            }
+        }
+
+        static bool Ok(byte[] r) { return r != null && r.Length > 0 && r[0] == 0; }
+
+        public static string Hex(byte[] r, int count)
+        {
+            if (r == null) return "null";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < Math.Min(count, r.Length); i++) sb.Append(r[i].ToString("X2")).Append(' ');
+            return sb.ToString().Trim();
+        }
+
+        // ---- battery charge thresholds ("smart charging") ----
+
+        public static bool GetChargeThreshold(out int start, out int end)
+        {
+            start = end = -1;
+            byte[] r = Call(BATTERY_THRESH_GET, -1, -1);
+            if (!Ok(r) || r.Length < 256) return false;
+            // Same parsing as huawei-wmi: the last two non-zero bytes of the buffer are start/end.
+            int i = 0xFF;
+            while (true)
+            {
+                start = r[i - 1];
+                end = r[i];
+                if (!(i > 2 && r[i] == 0)) break;
+                i--;
+            }
+            return true;
+        }
+
+        public static bool SetChargeThreshold(int start, int end, bool resetQuirk)
+        {
+            if (start < 0 || end < 0 || start > 100 || end > 100 || (end != 0 && start >= end)) throw new ArgumentOutOfRangeException();
+            if (resetQuirk && start == 0 && end == 100)
+            {
+                Call(BATTERY_THRESH_SET, 0, 0);
+                Thread.Sleep(1000);
+            }
+            return Ok(Call(BATTERY_THRESH_SET, start, end));
+        }
+
+        // ---- charge turbo ("Увеличение скорости зарядки" in PC Manager) ----
+
+        /// <returns>-1 unknown / unsupported, 0 off, 1 on</returns>
+        public static int GetChargeTurbo()
+        {
+            byte[] r = Call(CHARGE_TURBO_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1] == 1 ? 1 : r[1] == 0 ? 0 : -1;
+        }
+
+        public static bool SetChargeTurbo(bool on)
+        {
+            return Ok(Call(CHARGE_TURBO_SET, on ? 1 : 0, -1));
+        }
+
+        // ---- laptop performance mode (what Fn+P switches; "Режим производительности" in PC Manager) ----
+
+        /// <returns>-1 unknown, otherwise MODE_NORMAL / MODE_PERFORMANCE / MODE_HUNTER / MODE_SILENT_HUNTER / other firmware codes</returns>
+        public static int GetLaptopMode()
+        {
+            byte[] r = Call(PERF_MODE_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1];
+        }
+
+        public static bool SetLaptopMode(int mode)
+        {
+            if (mode < 0 || mode > 0xFF) throw new ArgumentOutOfRangeException("mode");
+            return Ok(Call(PERF_MODE_SET, mode, -1));
+        }
+
+        /// <returns>-1 unknown, 0 not supported, 1 normal + performance, 2 extended (Hunter on models with a dGPU)</returns>
+        public static int GetPerfSupportLevel()
+        {
+            byte[] r = Call(PERF_SUPPORT_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1] == 0x0B ? 1 : r[1] == 0x1F ? 2 : 0;
+        }
+
+        public static string LaptopModeName(int mode)
+        {
+            switch (mode)
+            {
+                case MODE_NORMAL: return "Обычный";
+                case MODE_PERFORMANCE: return "Производительность";
+                case MODE_HUNTER: return "Hunter";
+                case MODE_SILENT_HUNTER: return "Тихий Hunter";
+                default: return mode < 0 ? "Неизвестно" : "Режим " + mode;
+            }
+        }
+
+        // ---- sensors ----
+
+        /// <returns>°C, or int.MinValue if the sensor is not available</returns>
+        public static int GetTemperature(int sensor)
+        {
+            byte[] r = Call(TEMP_GET, sensor, -1);
+            if (!Ok(r) || r.Length < 3) return int.MinValue;
+            return r[1] != 0 ? -r[2] : r[2];
+        }
+
+        /// <returns>RPM, or -1 if there is no such fan</returns>
+        public static int GetFanRpm(int fan)
+        {
+            byte[] r = Call(FAN_GET, fan, -1);
+            if (!Ok(r) || r.Length < 3) return -1;
+            return r[1] | (r[2] << 8);
+        }
+
+        // ---- power on when the lid is opened ----
+
+        /// <returns>-1 unknown / unsupported, 0 off, 1 on</returns>
+        public static int GetLidPowerOn()
+        {
+            byte[] r = Call(LID_POWER_ON_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1] == 1 ? 1 : 0;
+        }
+
+        public static bool SetLidPowerOn(bool on)
+        {
+            return Ok(Call(LID_POWER_ON_SET, on ? 1 : 0, -1));
+        }
+
+        // ---- Fn-Lock ----
+
+        /// <returns>-1 unknown / unsupported, 0 off, 1 on</returns>
+        public static int GetFnLock()
+        {
+            byte[] r = Call(FN_LOCK_GET, -1, -1);
+            if (!Ok(r)) return -1;
+            for (int i = 1; i < r.Length; i++)
+                if (r[i] != 0) return r[i] - 1;
+            return -1;
+        }
+
+        public static bool SetFnLock(bool on)
+        {
+            return Ok(Call(FN_LOCK_SET, on ? 2 : 1, -1));
+        }
+
+        // ---- mic mute LED ----
+
+        public static bool SetMicLed(bool on)
+        {
+            return Ok(Call(MICMUTE_LED_SET, on ? 1 : 0, -1));
+        }
+    }
+
+    /// <summary>Hotkey events: root\WMI:OemWMIEvent, the key code is in the "Force" property.</summary>
+    sealed class HotkeyWatcher : IDisposable
+    {
+        ManagementEventWatcher watcher;
+        public event Action<int> KeyPressed;
+        public event Action<string> Failed;
+
+        public void Start()
+        {
+            Stop();
+            watcher = new ManagementEventWatcher(new ManagementScope(@"root\WMI"), new WqlEventQuery("SELECT * FROM OemWMIEvent"));
+            watcher.EventArrived += OnEvent;
+            watcher.Stopped += OnStopped;
+            watcher.Start();
+        }
+
+        void OnEvent(object sender, EventArrivedEventArgs e)
+        {
+            try
+            {
+                object v = e.NewEvent.Properties["Force"].Value;
+                int code = Convert.ToInt32(v);
+                var h = KeyPressed;
+                if (h != null) h(code);
+            }
+            catch (Exception ex) { Log.Write("hotkey event error: " + ex.Message); }
+        }
+
+        void OnStopped(object sender, StoppedEventArgs e)
+        {
+            var h = Failed;
+            if (h != null && e.Status != ManagementStatus.NoError && e.Status != ManagementStatus.CallCanceled) h(e.Status.ToString());
+        }
+
+        public void Stop()
+        {
+            if (watcher == null) return;
+            var w = watcher;
+            watcher = null;
+            try { w.EventArrived -= OnEvent; w.Stopped -= OnStopped; w.Stop(); } catch { }
+            try { w.Dispose(); } catch { }
+        }
+
+        public void Dispose() { Stop(); }
+    }
+}

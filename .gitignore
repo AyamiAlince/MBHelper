@@ -1,0 +1,12 @@
+# Build output
+bin/
+bin-portable/
+obj/
+settings/bin/
+settings/obj/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo

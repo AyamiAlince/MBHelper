@@ -1,0 +1,8 @@
+<Project>
+  <!-- The WinUI XAML compiler does not support paths longer than 260 chars.
+       When the project lives in a deep folder, keep intermediate files in a short path under %TEMP%. -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Length) &gt; 100">
+    <BaseIntermediateOutputPath>$(TEMP)\MBHelperBuild\obj\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(TEMP)\MBHelperBuild\bin\</BaseOutputPath>
+  </PropertyGroup>
+</Project>
