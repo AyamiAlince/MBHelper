@@ -1,199 +1,131 @@
-# MBHelper — лёгкая замена HONOR PC Manager
+<div align="center">
 
-**Русский** | [English](README.en.md)
+<img src="settings/Assets/AppIcon.png" alt="MBHelper Icon" width="96" height="96" />
 
-Живёт в трее, показывает OSD на Fn-клавиши, переключает режим производительности и ставит лимит заряда батареи. Не качает обновлений, ничего не шлёт в сеть, без служб и драйверов.
+# MBHelper
 
-Две части:
+**Lightweight, open-source, zero-telemetry replacement for HONOR PC Manager**
 
-| Файл | Что это | Память |
+[![Windows 11](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?style=flat-square&logo=windows11&logoColor=white)](https://github.com/AyamiAlince/MBHelper)
+[![.NET](https://img.shields.io/badge/.NET-4.8%20%2B%2010%20WinUI%203-512BD4?style=flat-square&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![Zero Telemetry](https://img.shields.io/badge/Telemetry-0%25%20%E2%80%A2%20Offline-00B294?style=flat-square)](#)
+[![Build](https://img.shields.io/github/actions/workflow/status/AyamiAlince/MBHelper/release.yml?style=flat-square&label=release%20build)](.github/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/AyamiAlince/MBHelper?style=flat-square&color=0078D4)](../../releases)
+
+**English** · [Русский](README.ru.md)
+
+</div>
+
+---
+
+Lives in the system tray, displays Windows 11–style OSD popups for Fn hotkeys, switches performance & power modes, controls battery charge limits and keyboard backlight, reads the **integrated touchpad NFC tag**, and applies a built-in **Eye Care** color temperature filter. **No updates, no cloud, no telemetry, no vendor services, no extra drivers.**
+
+Tested live on **HONOR MagicBook BRI-XX** (Ryzen 7 8845HS, BIOS `1.09`).
+
+## ✨ Architecture
+
+| Component | Description | RAM |
 |---|---|---|
-| `MBHelper.exe` (~270 КБ, из них 170 КБ — иконка) | Ядро в трее: Fn-клавиши, OSD, BIOS. Работает всегда, на встроенном .NET Framework 4.8 | ~35 МБ |
-| `settings\MBHelper.Settings.exe` | Окно настроек на **WinUI 3** (.NET 10, Mica, как «Параметры» Windows 11). Работает, только пока открыто; после закрытия процесс завершается | ~180–200 МБ, пока открыто |
+| `MBHelper.exe` | Always-on tray core: Fn hotkeys, acrylic OSD, BIOS WMI, Eye Care, NFC probe. Runs on built-in **.NET Framework 4.8** | ~35 MB |
+| `settings\MBHelper.Settings.exe` | **WinUI 3** settings window (.NET 10, Mica backdrop, Windows 11 Settings style). Runs **only while open** and exits on close | ~180–200 MB *(open only)* |
 
-Окно открывается кликом по значку в трее, кнопкой PC Manager на клавиатуре (F10) или повторным запуском `MBHelper.exe`. Правый клик по значку открывает короткое меню. Если папки `settings` нет, всё работает через меню трея.
+Open settings by clicking the tray icon, pressing the **HONOR key (F10)**, or launching `MBHelper.exe` again. Right-click the tray icon for a quick menu. If the `settings` folder is absent, everything remains accessible from the tray.
 
-Проверено на HONOR MagicBook **BRI-XX** (Ryzen 7 8845HS, BIOS 1.09).
+---
 
-## Окно настроек
+## 🚀 Features
 
-- **Главная:** заряд батареи и мощность зарядки/разрядки в ваттах, режим работы Windows (Экономия / Баланс / Производительность), режим самого ноутбука (Fn+P) с переключением, температуры и обороты вентиляторов, лимит заряда (готовые варианты или свой диапазон), ускорение зарядки, включение при открытии крышки, Fn-Lock, **защита глаз** (цветовая температура через GDI), **подсветка клавиатуры** и **автовосстановление ОС** (показываются только если BIOS поддерживает).
-- **Клавиши:** только клавиши, которые есть у этого ноутбука. Каждой можно назначить действие или свою программу, у клавиш, которые обрабатывает ноутбук, — выключить уведомление. Плюс шаг громкости и синхронизация Fn+P с режимом Windows.
-- **NFC (тачпад):** проверка и безопасное чтение встроенной динамической метки `ACPI\NTAG0001\1` через `\\.\SPBNFCDRIVER` (7-байтный UID, ёмкость CC, декодирование NDEF URI/MIME/Text и hex-дамп).
-- **Уведомления:** положение и длительность OSD, отладка неизвестных клавиш, кнопка «Показать пример».
-- **Система:** автозапуск, предупреждение о работающем PC Manager, журнал, диагностика, сведения о ноутбуке.
+### 🏠 Home
+- **Battery & Power** — live charge %, AC/discharging wattage (`BatteryStatus.ChargeRate`), Windows Power Mode (`Eco` / `Balanced` / `Performance`, synced with AMD PMF).
+- **Firmware Mode (`Fn+P`)** — reads and switches laptop BIOS performance mode (`Normal` / `Performance` / `Hunter` on supported models).
+- **Sensors** — CPU, GPU, and battery temperatures + fan RPM (`OemWMIfun 0x0202`, `0x0802`). Unsupported sensors hide automatically.
+- **Charge Limit & Charge Turbo** — preset (`70–90%`, `50–80%`, `40–70%`, unlimited) or custom range, plus Turbo charging (`0x3306`/`0x3406`).
+- **Keyboard Backlight (`0x1306`/`0x1206`)** — Off / Low / High / Auto *(verified live on BRI-XX)*.
+- **OS Auto Recovery (`0x2E06`/`0x2D06`)** — BIOS switch (auto-hidden when unsupported).
+- **Eye Care (`EyeCare.cs`)** — pure Win32 GDI `SetDeviceGammaRamp` color temperature filter (**Off / ~5000K / ~4000K / ~3200K**) with clean restore on exit, **no Honor DLLs**.
+- **Power & Input** — Power on lid open (`0x1D06`/`0x1E06`) and Fn-Lock (`0x0604`/`0x0704`).
 
-Изменения применяются сразу: окно пишет `settings.ini` и сигналит ядру перечитать его. Если режим поменяли клавишей Fn+P, окно обновится само.
+### 📡 NFC (Touchpad)
+Directly probes the integrated touchpad NFC chip (**`ACPI\NTAG0001\1`**, NXP NTAG dynamic NFC tag over I2C/SPB) via **`\\.\SPBNFCDRIVER`** — **no Honor PC Manager and no elevation required**:
+- Opens/closes `\Device\RESOURCE_HUB\<ConnectionId>` via `IOCTL 0x04001c00` / `0x04001c04`.
+- Performs safe **read-only** 2-byte big-endian offset selects + 16-byte raw reads (`0x00..0xA0`).
+- Displays 7-byte **UID**, Capability Container (`NFC Forum Type 2 v1.0, 872 B`), decoded **NDEF** records (**URI**, **Text**, **MIME**), and selectable raw hex dump.
+- Verified live on BRI-XX: UID `1D:8C:19:00:40:0C:00`, CC `E1 10 6D 00`.
 
-## Как это устроено
+> [!NOTE]
+> `SpbNfcDriver.sys` enforces an internal command filter and SHA-256 check on `WriteFile` payloads longer than 2 bytes. MBHelper intentionally performs **safe read-only** inspection without bypassing vendor driver checks.
 
-Fn-клавиши MagicBook BIOS отдаёт не как обычные клавиши клавиатуры, а как WMI-событие `root\WMI:OemWMIEvent` (поле `Force` = код клавиши). Это часть ACPI-прошивки ноутбука, её обслуживает встроенный драйвер Windows `wmiacpi`, поэтому **драйверы и службы HONOR для работы не нужны**. Фирменный `OSD_Daemon.exe` слушает ровно это событие. MBHelper делает то же самое, но сам.
+### ⌨️ Hotkeys & Rebinding
+MagicBook exposes Fn keys as WMI events (`root\WMI:OemWMIEvent`, handled by built-in Windows `wmiacpi` — **no HONOR drivers needed**).
 
-Коды, которые на BRI-XX проверены нажатием, отмечены ✓. Остальные взяты из таблицы фирменного OSD HONOR.
-
-| Клавиша / событие | Код | Что делает MBHelper по умолчанию |
+| Key / Event | Code | Default Action |
 |---|---|---|
-| F1 / F2 яркость ✓ | 0x281 / 0x282 | Яркость меняет Windows, MBHelper показывает OSD с уровнем |
-| F3 тачпад ✓ | 0x2A3 выкл / 0x283 вкл | OSD (тачпад переключает сам ноутбук) |
-| F4–F6 громкость | 0x284 / 0x285 / 0x286 | Меняет громкость через Windows Core Audio, OSD с полоской |
-| F7 микрофон ✓ | 0x287 | Выключает/включает **все** микрофоны, светодиод на клавише (BIOS), OSD |
-| F8 камера ✓ | 0x288 | Без PC Manager: включает/выключает камеру в Windows. С PC Manager: показывает состояние (см. ниже) |
-| Wi-Fi | 0x289 | Включает/выключает радио Wi-Fi (Native Wi-Fi API), OSD |
-| F10 кнопка HONOR ✓ | 0x28A | Открывает окно MBHelper |
-| F11 кнопка HONOR ✓ | 0x28B | Ничего (у HONOR открывала боковую панель), можно назначить своё |
-| F11 долгое нажатие | 0x28F | Ничего, можно назначить своё |
-| F12 скриншот ✓ | 0x28E | Открывает «Ножницы» |
-| Выдвижная камера (вышла / убрана) | 0x2E0 / 0x2E1 | OSD (для моделей с выдвижной камерой) |
-| Fn+P, режим производительности ✓ | 0x2A1 вкл / 0x2A0 выкл / 0x2A8 Hunter | OSD + синхронизирует режим питания Windows |
-| Ошибка переключения режима | 0x2A5 / 0x2A6 | OSD-предупреждение (например, нештатный адаптер) |
-| Fn+Пробел, подсветка клавиатуры ✓ | 0x2B1 выкл / 0x2B2 низк. / 0x2B3 выс. / 0x2B4 авто | OSD (уровень меняет сам ноутбук) |
-| Блокировка клавиши Win | 0x28C / 0x28D | OSD |
-| Частота обновления экрана | 0x2A7 | Переключает максимальную/минимальную частоту, OSD |
-| Нештатное зарядное, USB-C PD, USB4 | 0x296, 0x293, 0x294, 0x290, 0x291 | OSD-предупреждения |
+| F1 / F2 Brightness ✓ | `0x281` / `0x282` | OSD with level *(handled by Windows)* |
+| F3 Touchpad ✓ | `0x2A3` / `0x283` | OSD *(handled by firmware)* |
+| F4–F6 Volume | `0x284` / `0x285` / `0x286` | Windows Core Audio + OSD slider |
+| F7 Microphone ✓ | `0x287` | Toggle all mics + BIOS LED (`0x0B04`) + OSD |
+| F8 Camera ✓ | `0x288` | Disable/enable camera device via `pnputil` *(OSD-only while PC Manager is running)* |
+| Wi-Fi | `0x289` | Toggle Wi-Fi radio (Native Wi-Fi API) + OSD |
+| F10 HONOR Key ✓ | `0x28A` | Open MBHelper window |
+| F11 HONOR Key ✓ | `0x28B` | None *(rebindable)* |
+| F11 Long Press | `0x28F` | None *(rebindable)* |
+| F12 Screenshot ✓ | `0x28E` | Open Snipping Tool |
+| Fn+P Performance ✓ | `0x2A1` / `0x2A0` / `0x2A8` / `0x2A5` / `0x2A6` | OSD + sync Windows Power Mode |
+| Fn+Space Backlight ✓ | `0x2B1`–`0x2B4` | OSD *(Off / Low / High / Auto)* |
+| Retractable Camera | `0x2E0` / `0x2E1` | OSD *(out / in)* |
+| Win-key Lock | `0x28C` / `0x28D` | OSD |
+| Refresh Rate | `0x2A7` | Toggle max/min display refresh rate + OSD |
+| USB-C / PD / Charger | `0x290`, `0x291`, `0x293`, `0x294`, `0x296` | Warning OSD |
 
-F9 через BIOS ничего не присылает: это обычная клавиша Windows, MBHelper её не видит.
+Rebindable actions (`Key.<hex>=<action>` in `settings.ini`): `default`, `none`, `mbhelper`, `screenshot`, `playpause`, `next`, `prev`, or `run:<path>|<args>` (launched non-elevated via Explorer).
 
-OSD нарисован как всплывающие окна Windows 11: акрил (размытая и тонированная копия того, что под окном), мягкая тень, скругление 8 px, ползунок как в WinUI, акцентный цвет из палитры Windows, светлая и тёмная тема, появление с подъёмом и плавным исчезновением. Это не окно WinUI 3: такое пришлось бы держать постоянно запущенным (~180 МБ памяти) или ждать секунду, пока оно запустится. Поэтому OSD отрисовывается в лёгком ядре. Неизвестные коды пишутся в журнал (`key 0x2XX`) и сразу появляются в разделе «Клавиши».
+---
 
-### Переназначение клавиш
+## 🛠️ BIOS Commands (`OemWMIMethod.OemWMIfun`)
 
-Раздел «Клавиши» в окне показывает только клавиши, которые ноутбук хотя бы раз прислал (`SeenKeys` в `settings.ini`). При нажатии строка клавиши подсвечивается.
-
-- **Кнопки HONOR, громкость, микрофон, камера и неизвестные коды** можно переназначить: по умолчанию, ничего, окно MBHelper, скриншот, воспроизведение/пауза, следующий/предыдущий трек или **своя программа, файл или ссылка** (можно с аргументами). Программа запускается через Проводник с обычными правами, а не с правами администратора, как у MBHelper.
-- **Клавиши, которые обрабатывает сам ноутбук** (яркость, тачпад, Fn+P, подсветка), переназначить нельзя, можно только выключить их уведомление.
-
-В `settings.ini` это строки `Key.<код>=...`, например `Key.28E=run:C:\Windows\System32\calc.exe` или `Key.28A=none`.
-
-Пока HONOR PC Manager установлен, F10 и F11 продолжают запускать и его программы: событие BIOS получают обе программы, а перехватить его у PC Manager MBHelper не может. После удаления PC Manager остаётся только ваше действие.
-
-### Камера (F8)
-
-Пока PC Manager установлен, F8 отключает камере **питание** через службу HONOR: фирменный OSD вызывает её через RPC (`BlackMagic.dll` → `BMSetCamera` → `OSDStaticRpcEndpoint`). Обесточенной камеры даже нет в системе. В это время MBHelper только показывает состояние, чтобы F8 не срабатывала дважды (определяет по запущенному `OSD_Daemon.exe`).
-
-Без PC Manager камеру переключает MBHelper: **отключает и включает само устройство** в Windows (`pnputil /disable-device` / `/enable-device`). Ни одна программа камеру при этом не видит, но питание остаётся (как при «Отключить устройство» в диспетчере устройств). **Перед удалением PC Manager включите камеру клавишей F8**: обесточенную камеру Windows не видит, и включить её будет нечем.
-
-### Ускорение зарядки
-
-Главная → «Батарея» → **Ускорение зарядки** или меню трея → «Ускорение зарядки». Это тот же переключатель, что «Увеличение скорости зарядки» в PC Manager. Последнее выбранное состояние хранится в `ChargeTurbo` и при старте записывается заново вместе с лимитом заряда (`ReapplyChargeLimitOnStart`).
-
-Команда найдена разбором PC Manager, в публичных драйверах её нет. Это тот же BIOS-метод `OemWMIfun`, что и для лимита заряда:
-
-| Команда | `u8Input` | Ответ | Где в PC Manager |
-|---|---|---|---|
-| 0x3406, чтение | `06 34 00 …` | `[0]` = 0 OK, `[1]` = 1 вкл. / 0 выкл. | `PowerPolicyPlugin.dll` `WmiGetChargerTurboStatus`, `CommonUIManagePlugin.dll` `GetChargeTurboStatus` |
-| 0x3306, запись | `06 33 <1/0> …` | `[0]` = 0 OK | `CommonUIManagePlugin.dll` `SetChargeTurboStatus`. Окно настроек (`hn_plugin_mysetting.dll`) шлёт 1 при включении и 0 при выключении |
-
-Работает ли ускорение на деле, видно по мощности зарядки в ваттах на главной (`BatteryStatus.ChargeRate`). `--diag` показывает ответ BIOS на чтение (`CHARGE_TURBO_GET`).
-
-### Режим производительности
-
-Меню трея: **Экономия энергии / Сбалансированный / Производительность**. Это системный «Режим питания» Windows (Параметры → Система → Питание). В этом ноутбуке стоит драйвер **AMD PMF**, который по этому переключателю меняет лимиты мощности процессора. Поэтому это настоящее переключение производительности, а не косметика. Fn+P тоже работает: BIOS сам включает свой режим и сообщает об этом событием 0x2A1/0x2A0, а MBHelper подстраивает режим Windows (`SyncPowerModeWithFnP`).
-
-Режимы работают только со схемой электропитания «Сбалансированная». Иначе пункты меню неактивны.
-
-Режим самого ноутбука (Fn+P) MBHelper читает и переключает командами BIOS из PC Manager: карточка «Режим ноутбука (Fn+P)» на главной и меню трея → «Режим ноутбука (Fn+P)». Варианты: **Обычный** и **Производительность**. **Hunter** показывается, только если BIOS сообщает расширенный уровень поддержки: у PC Manager он есть лишь у моделей с NVIDIA (`HunterConfig.xml`). Производительность, как и в PC Manager, включается только от сети. После переключения MBHelper подстраивает режим Windows так же, как после нажатия Fn+P. Если BIOS не отвечает, карточка показывает последнее нажатие Fn+P (`FnPMode`/`FnPTime` в `settings.ini`).
-
-### Датчики и крышка
-
-На главной показаны температура процессора, видеоядра и батареи и обороты вентиляторов. Значения берутся из BIOS раз в 3 секунды, пока окно открыто. Датчики, которые BIOS не отдаёт, скрыты. Там же, в разделе «Питание», переключатель **Включаться при открытии крышки**: хранится в BIOS, действует без программы.
-
-| Что | Команда `OemWMIfun` | Где в PC Manager |
+| Feature | Opcode | Notes |
 |---|---|---|
-| Режим ноутбука: чтение / запись / уровень поддержки | 0x0E04 / 0x0F04 + режим (0 обычный, 1 производительность, 3 Hunter, 4 тихий Hunter) / 0x1004 | `PerfModeSdk.dll` `PerfModeCore::*Raw`, `PerfCommonPlugin.dll` `TurboMode` |
-| Температура | 0x0202 + датчик (5 процессор, 6 видеоядро, 0x0E батарея); ответ `[1]` знак, `[2]` °C | `PerfModeSdk.dll` `QueryTemperatureRaw`, `Util.dll` `WMI::GetBatteryTemp` |
-| Обороты вентилятора | 0x0802 + номер (0, 1); ответ `[1..2]` об/мин | `HardwareSdk.dll` `HotInterface::GetFanSpeed` |
-| Включение при открытии крышки: запись / чтение | 0x1D06 + 1/0 / 0x1E06 | `MonPowerPlugin.dll` `MonPowerEvent::*LidOpenPowerOnStatus` |
-| Подсветка клавиатуры: запись / чтение ✓ | 0x1206 + режим / 0x1306 | `PowerPolicyPlugin.dll` (на BRI-XX проверено чтение `0x1306` → `2`) |
-| Автовосстановление ОС (BIOS): запись / чтение | 0x2D06 + 1/0 / 0x2E06 | `MonPowerPlugin.dll` `MonPowerEvent::*OSAutoRecoverySwitch` (на BRI-XX не поддерживается, карточка скрывается) |
-| Диагностические чтения (`--diag`) | `0x0607` (`AMD_PL_GET`), `0x1202` (`EAG_STATUS_GET`), `0x1302` (`ESL_STATUS_GET`), `0x1203`/`0x1403`/`0x1603` (`SMART_CHARGE_*`), `0x3C06` (`AC_STATUS_GET`), `0x3706` (`CAM_STATUS_GET`), `0x0E06` (`BOOT_INFO_GET`) | `Util.dll`, `SmartChargePlugin.dll`, `PerfCommonPlugin.dll`, `CommonUIManagePlugin.dll` |
+| Battery charge threshold | `0x1103` / `0x1003` | Start / end % (`huawei-wmi` compatible) |
+| Charge Turbo | `0x3406` / `0x3306` | Read / write turbo charging |
+| Fn-Lock | `0x0604` / `0x0704` | Read / write (`2` = on, `1` = off) |
+| Mic Mute LED | `0x0B04` | Hardware LED on F7 |
+| Performance mode | `0x0E04` / `0x0F04` / `0x1004` | Normal / Perf / Hunter / support level |
+| Temperatures / Fans | `0x0202` / `0x0802` | CPU (`5`), GPU (`6`), Battery (`0x0E`); Fan `0..1` RPM |
+| Lid-open power on | `0x1E06` / `0x1D06` | Read / write |
+| Keyboard backlight | `0x1306` / `0x1206` | Read / write *(live-verified on BRI-XX)* |
+| OS Auto Recovery | `0x2E06` / `0x2D06` | Read / write *(auto-hidden if unsupported)* |
+| Read-only `--diag` probes | `0x0607`, `0x1202`, `0x1302`, `0x1203`, `0x1403`, `0x1603`, `0x3C06`, `0x3706`, `0x0E06` | AMD PL, EAG/ESL, Smart Charge, AC/Cam/Boot status |
 
-### Защита глаз (Eye Care)
+---
 
-`src\EyeCare.cs` реализует программный фильтр цветовой температуры на чистом Win32 GDI (`GetDeviceGammaRamp` / `SetDeviceGammaRamp`), без сторонних DLL HONOR. Доступны режимы **Выкл.**, **Мягкий (~5000K)**, **Тёплый (~4000K)** и **Чтение (~3200K)** — в подменю трея и на главной странице настроек (`EyeCareMode` в `settings.ini`). При выходе из MBHelper исходная гамма-таблица автоматически восстанавливается.
+## 📦 Build & Install
 
-### NFC в тачпаде (`ACPI\NTAG0001\1`)
+| Command | Output | Requirements |
+|---|---|---|
+| `build.cmd` | `bin\` (~38 MB) | .NET 10 Runtime + Windows App Runtime |
+| `build.cmd portable` | `bin-portable\` (2 single-file exes) | None (self-contained) |
 
-Встроенный в тачпад NFC-модуль — это пассивная динамическая метка NXP **NTAG** по шине I2C/SPB (`ACPI\NTAG0001\1`, драйвер `SpbNfcDriver.sys` в классе `System`, символьная ссылка `\\.\SPBNFCDRIVER`), а не полноценный считыватель PC/SC или `NfcCx`.
+- The core `MBHelper.exe` builds with Windows' built-in `csc.exe` (.NET Framework 4.8).
+- `build.cmd` automatically falls back to `%USERPROFILE%\.dotnet\dotnet.exe` if `dotnet` on `PATH` has no SDK.
+- Copy the full `bin` (or `bin-portable`) folder to a permanent location (e.g., `C:\Tools\MBHelper\`), run `MBHelper.exe`, and enable **Launch at Windows sign-in** under **System** (creates a highest-privilege scheduled task with no UAC prompt).
 
-`src\NfcTag.cs` работает с меткой напрямую без PC Manager и без прав администратора:
-- открывает I2C-таргет (`\Device\RESOURCE_HUB\<ConnectionId>`) через `IOCTL 0x04001c00` (без входного/выходного буфера) и всегда закрывает через `IOCTL 0x04001c04`;
-- читает данные 16-байтными порциями по 16-битному big-endian **байтовому** смещению (`0x00..0xA0`, 176 байт) строго 2-байтной командой `WriteFile` + `ReadFile`;
-- извлекает 7-байтный UID (на BRI-XX проверено: `1D:8C:19:00:40:0C:00`), Capability Container (`E1 10 6D 00` → NFC Forum Type 2 v1.0, 872 Б, R/W) и декодирует NDEF-записи (URI `0x55`, Text `0x54`, MIME `TNF=0x02`, например `application/vnd.huawei.handoff.ndefmsg`).
+> [!IMPORTANT]
+> **Before removing HONOR PC Manager**, press **F8** to make sure the camera is powered **ON**. A powered-off camera is invisible to Windows and cannot be re-enabled without PC Manager's RPC service. Use [HonorCleaner](https://github.com/AyamiAlince/HonorCleaner) to cleanly remove PC Manager, QiAnXin, and `OSDServer`.
 
-Запись длиннее 2 байт (`len > 2`) ограничена фильтром команд внутри фирменного драйвера `SpbNfcDriver.sys` (`BCrypt` SHA-256), поэтому MBHelper работает строго в безопасном режиме **только чтение**.
+---
 
-### Лимит заряда («умная зарядка»)
+## 💻 CLI Flags
 
-Меню трея → **Лимит заряда батареи**: без ограничения, 70–90 %, 50–80 %, 40–70 %. Значение записывается в BIOS/EC и действует даже без запущенной программы. При старте MBHelper записывает его заново (`ReapplyChargeLimitOnStart`). Здесь же переключатель **Fn-Lock** (F1–F12 без Fn).
-
-Команды BIOS (`OemWMIMethod.OemWMIfun`) взяты из драйвера ядра Linux `huawei-wmi`: у Honor и Huawei общий интерфейс. Это команды 0x1103/0x1003 (порог заряда), 0x0604/0x0704 (Fn-Lock) и 0x0B04 (светодиод микрофона). Остальные команды (ускорение зарядки, режим ноутбука, датчики, крышка) взяты из самого PC Manager, см. «Ускорение зарядки» и «Датчики и крышка».
-
-### Чего нет
-
-- Облачных функций, «оптимизаций», антивируса, обновлений драйверов. Драйверы при необходимости ставятся с сайта HONOR вручную.
-
-## Установка
-
-1. Собрать одним из двух способов:
-
-   | Команда | Результат | Что нужно на компьютере |
-   |---|---|---|
-   | `build.cmd` | `bin\`: ядро + папка `settings` (~38 МБ, 50 файлов) | .NET 10 Runtime и Windows App Runtime 2.6 (на этом ноутбуке оба уже стоят) |
-   | `build.cmd portable` | `bin-portable\`: **два exe**, окно 92 МБ со всем внутри | Ничего: .NET 10 и Windows App SDK упакованы в `MBHelper.Settings.exe` |
-
-   Для сборки окна нужен .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`). Если `dotnet` в `PATH` не содержит SDK, `build.cmd` автоматически подхватит `%USERPROFILE%\.dotnet\dotnet.exe` (выставив `DOTNET_ROOT` и `PATH`). Пакеты Windows App SDK 2.6.5 скачиваются при первой сборке, около 330 МБ. Ядро `MBHelper.exe` собирается компилятором `csc.exe`, который уже есть в Windows. Ему нужен только .NET Framework 4.8, а он входит в Windows 10/11.
-
-   Автономное окно при первом запуске распаковывает свои библиотеки во временную папку `%TEMP%\.net`, поэтому первое открытие на пару секунд дольше.
-2. Скопировать **всю папку** (`bin` или `bin-portable`, вместе с подпапкой `settings`) в постоянное место, например `C:\Tools\MBHelper\`.
-3. Запустить `MBHelper.exe`. Windows спросит права администратора: без них BIOS-интерфейс недоступен. Откроется окно настроек.
-4. В окне: «Система» → **Запускать при входе в Windows**. Создаётся задача планировщика `MBHelper` с наивысшими правами: без запроса UAC при входе, без остановки от батареи. При автозапуске окно не открывается, только значок в трее.
-
-Обновление со старой версии: значок в трее → «Выход», заменить папку, запустить заново.
-5. Проверка (только чтение, ничего не меняет). В PowerShell **от администратора**:
-   ```
-   C:\Tools\MBHelper\MBHelper.exe --diag
-   ```
-   Откроется `diag.txt`. В нём должны быть строки `BIOS WMI (OemWMIMethod): OK`, текущий лимит заряда, состояние ускорения зарядки и Fn-Lock, режим ноутбука, температуры, обороты вентиляторов и включение при открытии крышки.
-
-Настройки: `%LOCALAPPDATA%\MBHelper\settings.ini` (меню → «Настройки»), журнал: `%LOCALAPPDATA%\MBHelper\log.txt`.
-
-## Удаление HONOR PC Manager
-
-Проще всего удалить программой [HonorCleaner](../HonorCleaner/README.md) (`HonorCleaner\bin\HonorCleaner.exe`). Она уберёт PC Manager, QiAnXin, YOYO, AI-сервисы, их службы, драйверы и остатки в реестре, включит Защитник Windows и сама дочистит остатки после перезагрузки или в безопасном режиме. Ниже описано, как сделать то же вручную.
-
-Пока PC Manager работает, клавиши обрабатывают **обе** программы, и громкость будет скакать через шаг. Порядок такой:
-
-0. **Включите камеру клавишей F8**, пока PC Manager ещё стоит (см. «Камера (F8)»).
-1. Параметры → Приложения → Установленные приложения → найти по слову «HONOR». Удалить **HONOR PC Manager** и сопутствующее, что не нужно (HONOR AI Service, MagicAnimation, Update Service, ...). Антивирус QiAnXin (`QAXDefender.SDK`) лежит внутри `C:\Program Files\HONOR\PCManager\qspublic` и удаляется вместе с PC Manager.
-2. Перезагрузиться и проверить, что ничего не осталось (PowerShell):
-   ```
-   Get-Service | Where-Object { $_.BinaryPathName -match 'HONOR' } | Select Name, Status, StartType
-   ```
-3. Если служба QiAnXin осталась и не удаляется, отключите её из **безопасного режима** (самозащита там не работает), командной строкой от администратора:
-   ```
-   sc config "QAXDefender.SDK" start= disabled
-   ```
-   Затем удалите папку `C:\Program Files\HONOR\PCManager`.
-
-Сами драйверы ноутбука (чипсет, звук, тачпад, камера) — это не PC Manager, их трогать не нужно.
-
-## Удаление MBHelper
-
-Меню трея → снять «Запускать при входе в Windows» (или `MBHelper.exe --remove-autostart` от администратора) → «Выход». Затем удалить exe и папку `%LOCALAPPDATA%\MBHelper`. Если ставили лимит заряда, сначала выберите «Без ограничения»: иначе лимит останется в BIOS.
-
-## Параметры командной строки
-
-Если автозапуск включён, но MBHelper не появляется после входа в Windows, откройте «Система» в настройках. Под переключателем отображаются путь задачи, состояние файла и результат последнего запуска. Кнопка «Восстановить автозапуск» заново создаёт задачу для текущей копии MBHelper. После перемещения папки программы используйте эту кнопку снова. В portable-сборке задача должна указывать на основной `MBHelper.exe`, а не на временную папку распаковки `.net`.
-
-| Параметр | Что делает |
+| Flag | Action |
 |---|---|
-| `--diag` | Самопроверка только на чтение → `diag.txt` |
-| `--osd-preview <папка>` | Рисует все варианты OSD в PNG |
-| `--install-autostart` / `--remove-autostart` | Задача планировщика (нужны права администратора) |
-| `--tray` | Запуск без открытия окна (так стартует автозапуск) |
+| `--diag` | Read-only hardware & BIOS self-check → `%LOCALAPPDATA%\MBHelper\diag.txt` |
+| `--tray` | Start silently in the system tray |
+| `--osd-preview <dir>` | Render all OSD styles to PNG |
+| `--install-autostart` / `--remove-autostart` | Manage scheduled task *(requires Admin)* |
+| `--quiet` | Suppress opening `diag.txt` after `--diag` |
 
-## Структура исходников
+## 📁 Project Structure
 
-- `src\` — ядро (C# 5, .NET Framework 4.8). Файлы `Bios.cs`, `Config.cs`, `Hardware.cs`, `Native.cs`, `Autostart.cs`, `Keys.cs`, `EyeCare.cs`, `NfcTag.cs` общие с окном.
-- `settings\` — окно WinUI 3 (.NET 10, Windows App SDK 2.6.5, без MSIX-упаковки). Автономный режим включается свойством `-p:Portable=true`: self-contained, один файл, `resources.pri` встроен. `Directory.Build.props` уносит промежуточные файлы сборки в `%TEMP%\MBHelperBuild`, если путь к проекту длинный: компилятор XAML не понимает пути длиннее 260 символов.
-- Иконки (`src\MBHelper.ico`, `settings\Assets\AppIcon.png` и `HonorCleaner\src\HonorCleaner.ico`) рисует `..\tools\icons\make-icons.cmd`: ноутбук в стиле MagicBook на градиентной плашке, у MBHelper на экране молния, у HonorCleaner — искры. Каждый размер от 16 до 256 px рисуется отдельно, до 24 px остаётся только символ. Превью — `tools\icons\preview.png`. Иконка в трее рисуется на лету и показывает режим.
+- `src\` — tray core (C# 5 / .NET Framework 4.8). `Bios.cs`, `Config.cs`, `Hardware.cs`, `Native.cs`, `Autostart.cs`, `Keys.cs`, `EyeCare.cs`, and `NfcTag.cs` are shared with the WinUI 3 settings app.
+- `settings\` — unpackaged WinUI 3 app (.NET 10, Windows App SDK).
+- `.github\workflows\release.yml` — automated GitHub Actions builds (`standard` + `portable` zips) on `v*` tag push.
