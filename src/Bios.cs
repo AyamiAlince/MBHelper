@@ -32,6 +32,24 @@ namespace MBHelper
         public const uint FAN_GET = 0x00000802;           // byte 2 = fan index; output[1..2] = RPM
         public const uint LID_POWER_ON_SET = 0x00001D06;  // byte 2 = 1 on / 0 off
         public const uint LID_POWER_ON_GET = 0x00001E06;  // output[1] == 1 means on
+        // Reverse-engineered from Honor PC Manager v19/v20 (PowerPolicyPlugin.dll, MonPowerPlugin.dll,
+        // CommonUIManagePlugin.dll, SmartChargePlugin.dll, HardwareSdk.dll, HnRSMService\Util.dll).
+        public const uint KBD_BL_SET = 0x00001206;        // byte 2 = mode (set keyboard backlight mode)
+        public const uint KBD_BL_GET = 0x00001306;        // output[1] = mode (get keyboard backlight mode)
+        public const uint OS_RECOVERY_SET = 0x00002D06;   // byte 2 = 1 on / 0 off (BIOS OS Auto Recovery)
+        public const uint OS_RECOVERY_GET = 0x00002E06;   // output[1] == 1 means on
+        public const uint AC_STATUS_GET = 0x00003C06;     // output[1] = AC connect / adapter status
+        public const uint CAM_STATUS_GET = 0x00003706;    // output[1] = storageStatus, output[2] = directionStatus
+        public const uint SMART_CHARGE_1203 = 0x00001203; // Smart Charge status/control (verify via --diag)
+        public const uint SMART_CHARGE_1303 = 0x00001303; // Smart Charge control (byte 2 = 1 seen in v20; verify via --diag)
+        public const uint SMART_CHARGE_1403 = 0x00001403; // Smart Charge status/control (verify via --diag)
+        public const uint SMART_CHARGE_1603 = 0x00001603; // Smart Charge extended param (verify via --diag)
+        public const uint AMD_PL_GET = 0x00000607;        // byte 2 = param (AMD SPL/SPPT/FPPT power limits, read-only probe)
+        public const uint AMD_PL_SET = 0x00000707;        // byte 2..3 = params (do NOT call blindly)
+        public const uint SUPER_SAVER_SET = 0x00000F03;   // platform-specific SuperSaver mode (constant only, not called)
+        public const uint BOOT_INFO_GET = 0x00000E06;     // 64 B BIOS boot info
+        public const uint EAG_STATUS_GET = 0x00001202;    // EAG hardware status
+        public const uint ESL_STATUS_GET = 0x00001302;    // ESL hardware status
 
         public const int MODE_NORMAL = 0, MODE_PERFORMANCE = 1, MODE_HUNTER = 3, MODE_SILENT_HUNTER = 4;
         public const int SENSOR_CPU = 5, SENSOR_GPU = 6, SENSOR_BATTERY = 0x0E;
@@ -253,6 +271,102 @@ namespace MBHelper
         public static bool SetMicLed(bool on)
         {
             return Ok(Call(MICMUTE_LED_SET, on ? 1 : 0, -1));
+        }
+
+        // ---- keyboard backlight mode (WMI 0x1306 / 0x1206) ----
+
+        /// <returns>-1 unknown / unsupported, otherwise firmware keyboard backlight mode</returns>
+        public static int GetKeyboardBacklightMode()
+        {
+            byte[] r = RawQuery(KBD_BL_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1];
+        }
+
+        public static bool SetKeyboardBacklightMode(int mode)
+        {
+            if (mode < 0 || mode > 0xFF) throw new ArgumentOutOfRangeException("mode");
+            try { return Ok(Call(KBD_BL_SET, mode, -1)); }
+            catch { return false; }
+        }
+
+        // ---- OS Auto Recovery (WMI 0x2E06 / 0x2D06) ----
+
+        /// <returns>-1 unknown / unsupported, 0 off, 1 on</returns>
+        public static int GetOsAutoRecovery()
+        {
+            byte[] r = RawQuery(OS_RECOVERY_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1] == 1 ? 1 : 0;
+        }
+
+        public static bool SetOsAutoRecovery(bool on)
+        {
+            try { return Ok(Call(OS_RECOVERY_SET, on ? 1 : 0, -1)); }
+            catch { return false; }
+        }
+
+        // ---- AC connect / adapter status (WMI 0x3C06) ----
+
+        /// <returns>-1 unknown / unsupported, otherwise raw status byte output[1]</returns>
+        public static int GetAcConnectStatus()
+        {
+            byte[] r = RawQuery(AC_STATUS_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1];
+        }
+
+        // ---- physical retractable/flip camera status (WMI 0x3706) ----
+
+        public static bool GetCameraPhysicalStatus(out int storageStatus, out int directionStatus)
+        {
+            storageStatus = directionStatus = -1;
+            byte[] r = RawQuery(CAM_STATUS_GET, -1, -1);
+            if (!Ok(r) || r.Length < 3) return false;
+            storageStatus = r[1];
+            directionStatus = r[2];
+            return true;
+        }
+
+        // ---- read-only diagnostic helpers (verify exact bytes on target BIOS via --diag) ----
+
+        /// <summary>Safe wrapper around Call() that catches exceptions and returns null on failure.</summary>
+        public static byte[] RawQuery(uint cmd, int arg2, int arg3)
+        {
+            try { return Call(cmd, arg2, arg3); }
+            catch (Exception ex)
+            {
+                Log.Write("BIOS RawQuery 0x{0:X8} failed: {1}", cmd, ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Read-only probe for AMD power limits (WMI 0x0607).</summary>
+        public static byte[] GetAmdPowerLimit(int param)
+        {
+            return RawQuery(AMD_PL_GET, param, -1);
+        }
+
+        /// <summary>Read-only probe for BIOS boot info (WMI 0x0E06).</summary>
+        public static byte[] GetBootInfo()
+        {
+            return RawQuery(BOOT_INFO_GET, -1, -1);
+        }
+
+        /// <returns>-1 unknown / unsupported, otherwise output[1]</returns>
+        public static int GetEagStatus()
+        {
+            byte[] r = RawQuery(EAG_STATUS_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1];
+        }
+
+        /// <returns>-1 unknown / unsupported, otherwise output[1]</returns>
+        public static int GetEslStatus()
+        {
+            byte[] r = RawQuery(ESL_STATUS_GET, -1, -1);
+            if (!Ok(r) || r.Length < 2) return -1;
+            return r[1];
         }
     }
 

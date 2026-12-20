@@ -5,6 +5,9 @@ using System.Security;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using System.Xml;
+using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace MBHelper
 {
@@ -30,8 +33,14 @@ namespace MBHelper
             };
             using (var p = Process.Start(psi))
             {
-                output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
-                p.WaitForExit(15000);
+                var stdout = p.StandardOutput.ReadToEndAsync();
+                var stderr = p.StandardError.ReadToEndAsync();
+                if (!p.WaitForExit(15000))
+                {
+                    p.Kill();
+                    throw new TimeoutException("Планировщик не ответил за 15 секунд.");
+                }
+                output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
                 return p.ExitCode;
             }
         }
@@ -43,10 +52,61 @@ namespace MBHelper
             catch { return false; }
         }
 
+        public static string Status(string coreExe)
+        {
+            try
+            {
+                string output;
+                if (Schtasks("/Query /TN \"" + TaskName + "\" /XML", out output) != 0)
+                    return "Автозапуск не настроен.";
+                var doc = new XmlDocument();
+                doc.LoadXml(output);
+                var ns = new XmlNamespaceManager(doc.NameTable);
+                ns.AddNamespace("t", "http://schemas.microsoft.com/windows/2004/02/mit/task");
+                string command = doc.SelectSingleNode("//t:Exec/t:Command", ns).InnerText;
+                if (!File.Exists(command)) return "Автозапуск сломан: файл не найден — " + command;
+                if (!string.Equals(Path.GetFullPath(command), Path.GetFullPath(coreExe), StringComparison.OrdinalIgnoreCase))
+                    return "Автозапуск указывает на другую копию: " + command;
+                foreach (XmlNode node in doc.SelectNodes("//t:Enabled", ns))
+                    if (node.InnerText == "false") return "Задача или триггер отключены. Нажмите «Восстановить автозапуск».";
+                return "Автозапуск настроен: " + command + LastRunStatus();
+            }
+            catch (Exception ex) { return "Не удалось проверить автозапуск: " + ex.Message; }
+        }
+
+        static string LastRunStatus()
+        {
+            object service = null, folder = null, task = null;
+            try
+            {
+                service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service"));
+                service.GetType().InvokeMember("Connect", BindingFlags.InvokeMethod, null, service, new object[0]);
+                folder = service.GetType().InvokeMember("GetFolder", BindingFlags.InvokeMethod, null, service, new object[] { "\\" });
+                task = folder.GetType().InvokeMember("GetTask", BindingFlags.InvokeMethod, null, folder, new object[] { TaskName });
+                int result = Convert.ToInt32(task.GetType().InvokeMember("LastTaskResult", BindingFlags.GetProperty, null, task, null));
+                if (result == 0x41301) return " · Программа работает.";
+                if (result == 0x41303) return " · Задача ещё не запускалась.";
+                return " · Последний результат: 0x" + unchecked((uint)result).ToString("X8");
+            }
+            catch { return " · Последний результат недоступен."; }
+            finally
+            {
+                if (task != null) Marshal.ReleaseComObject(task);
+                if (folder != null) Marshal.ReleaseComObject(folder);
+                if (service != null) Marshal.ReleaseComObject(service);
+            }
+        }
+
         /// <param name="coreExe">Full path of MBHelper.exe (the tray core).</param>
         public static bool Install(string coreExe)
         {
-            string user = WindowsIdentity.GetCurrent().Name;
+            coreExe = Path.GetFullPath(coreExe);
+            if (!File.Exists(coreExe))
+            {
+                Log.Write("autostart: executable not found: " + coreExe);
+                return false;
+            }
+            string user = WindowsIdentity.GetCurrent().User.Value;
             string xml =
 "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
@@ -71,7 +131,7 @@ namespace MBHelper
 "  </Settings>\r\n" +
 "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(coreExe) + "</Command><Arguments>--tray</Arguments><WorkingDirectory>" + SecurityElement.Escape(Path.GetDirectoryName(coreExe)) + "</WorkingDirectory></Exec></Actions>\r\n" +
 "</Task>\r\n";
-            string tmp = Path.Combine(Path.GetTempPath(), "MBHelper-task.xml");
+            string tmp = Path.Combine(Path.GetTempPath(), "MBHelper-task-" + Guid.NewGuid().ToString("N") + ".xml");
             File.WriteAllText(tmp, xml, Encoding.Unicode);
             try
             {

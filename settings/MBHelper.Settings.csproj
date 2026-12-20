@@ -46,6 +46,8 @@
     <Compile Include="..\src\Native.cs" Link="Shared\Native.cs" />
     <Compile Include="..\src\Autostart.cs" Link="Shared\Autostart.cs" />
     <Compile Include="..\src\Keys.cs" Link="Shared\Keys.cs" />
+    <Compile Include="..\src\EyeCare.cs" Link="Shared\EyeCare.cs" />
+    <Compile Include="..\src\NfcTag.cs" Link="Shared\NfcTag.cs" />
   </ItemGroup>
 
   <!-- icons drawn by tools\icons\make-icons.cmd: the window/taskbar icon and the picture in the custom title bar -->

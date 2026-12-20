@@ -158,6 +158,32 @@ namespace MBHelper
                     }
                     int lid = Bios.GetLidPowerOn();
                     w("  Включение при открытии крышки: " + (lid == 1 ? "вкл." : lid == 0 ? "выкл." : "не поддерживается"));
+
+                    // Read-only probes for opcodes discovered in Honor PC Manager v19/v20
+                    r = Bios.RawQuery(Bios.KBD_BL_GET, -1, -1);
+                    w("  KBD_BL_GET (0x1306) raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.GetKeyboardBacklightMode());
+                    r = Bios.RawQuery(Bios.OS_RECOVERY_GET, -1, -1);
+                    w("  OS_RECOVERY_GET (0x2E06) raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.GetOsAutoRecovery());
+                    r = Bios.RawQuery(Bios.AC_STATUS_GET, -1, -1);
+                    w("  AC_STATUS_GET (0x3C06) raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.GetAcConnectStatus());
+                    r = Bios.RawQuery(Bios.CAM_STATUS_GET, -1, -1);
+                    int camSt, camDir;
+                    bool camOk = Bios.GetCameraPhysicalStatus(out camSt, out camDir);
+                    w("  CAM_STATUS_GET (0x3706) raw[0..15]: " + Bios.Hex(r, 16) + (camOk ? " => storage=" + camSt + " dir=" + camDir : " => не поддерживается"));
+                    r = Bios.GetAmdPowerLimit(-1);
+                    w("  AMD_PL_GET (0x0607) raw[0..15]: " + Bios.Hex(r, 16));
+                    r = Bios.GetBootInfo();
+                    w("  BOOT_INFO_GET (0x0E06) raw[0..31]: " + Bios.Hex(r, 32));
+                    r = Bios.RawQuery(Bios.EAG_STATUS_GET, -1, -1);
+                    w("  EAG_STATUS_GET (0x1202) raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.GetEagStatus());
+                    r = Bios.RawQuery(Bios.ESL_STATUS_GET, -1, -1);
+                    w("  ESL_STATUS_GET (0x1302) raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.GetEslStatus());
+                    r = Bios.RawQuery(Bios.SMART_CHARGE_1203, -1, -1);
+                    w("  SMART_CHARGE_1203 (0x1203) raw[0..15]: " + Bios.Hex(r, 16));
+                    r = Bios.RawQuery(Bios.SMART_CHARGE_1403, -1, -1);
+                    w("  SMART_CHARGE_1403 (0x1403) raw[0..15]: " + Bios.Hex(r, 16));
+                    r = Bios.RawQuery(Bios.SMART_CHARGE_1603, -1, -1);
+                    w("  SMART_CHARGE_1603 (0x1603) raw[0..15]: " + Bios.Hex(r, 16));
                 }
                 catch (Exception ex) { w("  BIOS call error: " + ex.Message); }
             }

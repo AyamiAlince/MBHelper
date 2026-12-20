@@ -14,13 +14,14 @@ namespace MBHelper
         const int KEY_BRIGHTNESS_DOWN = 0x281, KEY_BRIGHTNESS_UP = 0x282, KEY_TOUCHPAD_ON = 0x283;
         const int KEY_MUTE = 0x284, KEY_VOL_DOWN = 0x285, KEY_VOL_UP = 0x286, KEY_MIC = 0x287;
         const int KEY_CAMERA = 0x288, KEY_WIFI = 0x289, KEY_PCMANAGER = 0x28A;
-        const int KEY_WIN_ON = 0x28C, KEY_WIN_OFF = 0x28D, KEY_SCREENSHOT = 0x28E;
+        const int KEY_WIN_ON = 0x28C, KEY_WIN_OFF = 0x28D, KEY_SCREENSHOT = 0x28E, KEY_F11_LONG = 0x28F;
         const int EVT_TBT_ERROR = 0x290, EVT_TBT_HIGH_POWER = 0x291, EVT_PD_ERROR = 0x293, EVT_VIDEO_OUT_ERROR = 0x294;
         const int EVT_BAD_CHARGER = 0x296;
         const int EVT_PERF_OFF = 0x2A0, EVT_PERF_ON = 0x2A1, KEY_TOUCHPAD_OFF = 0x2A3;
         const int EVT_PERF_FAIL_CHARGER = 0x2A5, EVT_PERF_FAIL = 0x2A6, KEY_REFRESH_RATE = 0x2A7, EVT_PERF_HUNTER = 0x2A8;
         // same mapping as HONOR's OSD: 0x2B1 Off, 0x2B2 Low, 0x2B3 High, 0x2B4 Auto
         const int EVT_KBD_OFF = 0x2B1, EVT_KBD_LOW = 0x2B2, EVT_KBD_HIGH = 0x2B3, EVT_KBD_AUTO = 0x2B4;
+        const int EVT_CAM_OUT = 0x2E0, EVT_CAM_IN = 0x2E1;
 
         static readonly Color Green = Color.FromArgb(16, 160, 80), Orange = Color.FromArgb(230, 130, 20), Red = Color.FromArgb(220, 50, 50);
 
@@ -35,7 +36,7 @@ namespace MBHelper
         readonly bool biosOk;
         Icon trayIcon;
 
-        ToolStripMenuItem miStatus, miEco, miBalanced, miPerf, miLaptop, miCharge, miTurbo, miFnLock, miAutostart;
+        ToolStripMenuItem miStatus, miEco, miBalanced, miPerf, miLaptop, miCharge, miTurbo, miFnLock, miEyeCare, miAutostart;
         // the firmware may report a mode we set ourselves as an Fn+P event; don't show its OSD twice
         int ownModeChangeTick, ownModeChangeCode;
         static readonly int[][] ChargePresets = { new[] { 0, 100 }, new[] { 70, 90 }, new[] { 50, 80 }, new[] { 40, 70 } };
@@ -115,6 +116,7 @@ namespace MBHelper
         {
             cfg = Config.Load();
             osd.Configure(cfg.Num("OsdSeconds", 1.6), cfg.Get("OsdPosition"));
+            EyeCare.Apply(cfg.Get("EyeCareMode"));
             UpdateStatus();
             Log.Write("settings reloaded");
         }
@@ -196,6 +198,7 @@ namespace MBHelper
                 }
             }
             SyncMicLed();
+            EyeCare.Apply(cfg.Get("EyeCareMode"));
         }
 
         static bool ParseRange(string s, out int a, out int b)
@@ -396,6 +399,13 @@ namespace MBHelper
                 case EVT_KBD_HIGH: Show(Glyph.Keyboard, "Высокая", false, 100); break;
                 case EVT_KBD_AUTO: Show(Glyph.Keyboard, "Подсветка: авто"); break;
 
+                case KEY_F11_LONG:
+                    // Rebindable in KeyInfo (id "28F"); default action is none.
+                    break;
+
+                case EVT_CAM_OUT: Show(Glyph.Camera, "Камера выдвинута"); break;
+                case EVT_CAM_IN: Show(Glyph.Camera, "Камера убрана", true); break;
+
                 default:
                     if (cfg.Bool("ShowUnknownKeys")) Show(Glyph.Info, "Клавиша 0x" + code.ToString("X3"));
                     break;
@@ -481,6 +491,14 @@ namespace MBHelper
             miFnLock = new ToolStripMenuItem("Fn-Lock (F1–F12 без Fn)", null, delegate { ToggleFnLock(); });
             miFnLock.Enabled = biosOk;
             menu.Items.Add(miFnLock);
+
+            miEyeCare = new ToolStripMenuItem("Защита глаз");
+            foreach (var ec in new[] { new[] { "off", "Выкл." }, new[] { "low", "Мягкий" }, new[] { "medium", "Тёплый" }, new[] { "high", "Чтение" } })
+            {
+                string mode = ec[0];
+                miEyeCare.DropDownItems.Add(new ToolStripMenuItem(ec[1], null, delegate { SetEyeCare(mode); }) { Tag = mode });
+            }
+            menu.Items.Add(miEyeCare);
             menu.Items.Add(new ToolStripSeparator());
 
             miAutostart = new ToolStripMenuItem("Запускать при входе в Windows", null, delegate { ToggleAutostart(); });
@@ -548,6 +566,10 @@ namespace MBHelper
                 miFnLock.Enabled = fn >= 0;
                 miFnLock.Checked = fn == 1;
             }
+            string eyeMode = EyeCare.Normalize(cfg.Get("EyeCareMode"));
+            foreach (ToolStripMenuItem it in miEyeCare.DropDownItems)
+                it.Checked = string.Equals((string)it.Tag, eyeMode, StringComparison.OrdinalIgnoreCase);
+
             miAutostart.Checked = Autostart.IsInstalled();
             miAutostart.Enabled = Autostart.IsElevated();
         }
@@ -636,6 +658,19 @@ namespace MBHelper
             NotifyWindow();
         }
 
+        void SetEyeCare(string mode)
+        {
+            string norm = EyeCare.Normalize(mode);
+            bool ok = EyeCare.Apply(norm);
+            if (ok)
+            {
+                cfg.Set("EyeCareMode", norm);
+                Show(Glyph.Monitor, norm == "off" ? "Защита глаз выключена" : "Защита глаз: " + EyeCare.ModeName(norm), norm == "off");
+            }
+            else Show(Glyph.Monitor, "Не удалось изменить цветовую температуру", true, -1, Red);
+            NotifyWindow();
+        }
+
         void ToggleAutostart()
         {
             bool ok = Autostart.IsInstalled() ? Autostart.Remove() : Autostart.Install(Application.ExecutablePath);
@@ -699,6 +734,7 @@ namespace MBHelper
 
         protected override void ExitThreadCore()
         {
+            EyeCare.Restore();
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             statusTimer.Stop();
             hotkeys.Stop();

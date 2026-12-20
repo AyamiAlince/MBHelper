@@ -40,10 +40,13 @@ namespace MBHelper
             new KeyDef("28B", new[] { 0x28B }, "F11 · Кнопка HONOR", "", true, "Ничего (у HONOR открывала боковую панель)"),
             new KeyDef("28C", new[] { 0x28C, 0x28D }, "Блокировка клавиши Windows", "", false, "Блокирует ноутбук, MBHelper показывает уведомление"),
             new KeyDef("28E", new[] { 0x28E }, "F12 · Скриншот", "", true, "Открывает «Ножницы»"),
+            new KeyDef("28F", new[] { 0x28F }, "F11 · Долгое нажатие", "", true, "Ничего (долгое нажатие F11)"),
             new KeyDef("290", new[] { 0x290, 0x291, 0x293, 0x294, 0x296 }, "Предупреждения USB-C и зарядки", "", false, "Показывает предупреждение"),
             new KeyDef("2A0", new[] { 0x2A0, 0x2A1, 0x2A8, 0x2A5, 0x2A6 }, "Fn+P · Режим ноутбука", "", false, "Режим переключает ноутбук, MBHelper показывает уведомление"),
             new KeyDef("2A7", new[] { 0x2A7 }, "Частота обновления", "", true, "Переключает максимальную и минимальную частоту экрана"),
+            // Note: osdservice.exe also checks 0x2B0 right before 0x2B1..0x2B4 (keyboard backlight events).
             new KeyDef("2B1", new[] { 0x2B1, 0x2B2, 0x2B3, 0x2B4 }, "Fn+Пробел · Подсветка клавиатуры", "", false, "Уровень меняет ноутбук, MBHelper показывает уведомление"),
+            new KeyDef("2E0", new[] { 0x2E0, 0x2E1 }, "Выдвижная камера", "", false, "Показывает уведомление при выдвижении или убирании камеры"),
         };
 
         /// <summary>Actions a rebindable key can run. Stored as Key.&lt;id&gt;=action (run:target|args for a program).</summary>

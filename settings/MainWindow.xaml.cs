@@ -23,7 +23,10 @@ namespace MBHelper.Settings
         readonly EventWaitHandle stateEvent, activateEvent, keyEvent;
         ToggleSwitch autostartSwitch;
 
-        static readonly string CoreExe = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "MBHelper.exe"));
+        // In portable builds BaseDirectory points to the temporary extraction directory.
+        static readonly string CoreExe = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath), "..", "MBHelper.exe"));
+        TextBlock autostartStatus;
+        bool changingAutostart;
 
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
@@ -132,6 +135,7 @@ namespace MBHelper.Settings
             string tag = (args.SelectedItem as NavigationViewItem)?.Tag as string ?? "home";
             PageHome.Visibility = tag == "home" ? Visibility.Visible : Visibility.Collapsed;
             PageKeys.Visibility = tag == "keys" ? Visibility.Visible : Visibility.Collapsed;
+            PageNfc.Visibility = tag == "nfc" ? Visibility.Visible : Visibility.Collapsed;
             PageOsd.Visibility = tag == "osd" ? Visibility.Visible : Visibility.Collapsed;
             PageSystem.Visibility = tag == "system" ? Visibility.Visible : Visibility.Collapsed;
             if (tag == "system") RefreshSystem();
@@ -357,6 +361,11 @@ namespace MBHelper.Settings
             autostartSwitch = new ToggleSwitch { OnContent = "Вкл.", OffContent = "Выкл.", MinWidth = 0 };
             autostartSwitch.Toggled += Autostart_Toggled;
             SystemRows.Children.Add(Row("", "Запускать при входе в Windows", "Задача планировщика с правами администратора, без запроса UAC", autostartSwitch));
+            autostartStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 8, 16, 8) };
+            SystemRows.Children.Add(autostartStatus);
+            var repair = new Button { Content = "Восстановить автозапуск", Margin = new Thickness(16, 0, 16, 8) };
+            repair.Click += async (s, e) => { await ChangeAutostart(true); };
+            SystemRows.Children.Add(repair);
             SystemRows.Children.Add(Row("", "Восстанавливать настройки зарядки", "При запуске MBHelper заново записывать в BIOS лимит заряда и ускорение зарядки", ConfigSwitch("ReapplyChargeLimitOnStart")));
             SystemRows.Children.Add(Row("", "Сброс порога перед снятием лимита", "Нужно некоторым моделям, если лимит не снимается с первого раза", ConfigSwitch("BatteryResetQuirk")));
         }
@@ -378,6 +387,10 @@ namespace MBHelper.Settings
                 int fn = biosOk ? Safe(() => Bios.GetFnLock(), -1) : -1;
                 FnLockSwitch.IsEnabled = fn >= 0;
                 FnLockSwitch.IsOn = fn == 1;
+
+                LoadKbdBl();
+                LoadOsRecovery();
+                LoadEyeCare();
 
                 LoadCommonValues();
                 UnknownKeysSwitch.IsOn = cfg.Bool("ShowUnknownKeys");
@@ -586,11 +599,48 @@ namespace MBHelper.Settings
                 : "Недоступно: BIOS не ответил на эту команду";
         }
 
+        void LoadKbdBl()
+        {
+            int mode = biosOk ? Safe(() => Bios.GetKeyboardBacklightMode(), -1) : -1;
+            KbdBlCard.Visibility = mode >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (mode < 0) return;
+            bool prev = loading;
+            loading = true;
+            ComboBoxItem match = null;
+            foreach (ComboBoxItem it in KbdBlCombo.Items)
+                if ((string)it.Tag == mode.ToString()) match = it;
+            KbdBlCombo.SelectedItem = match;
+            KbdBlCombo.PlaceholderText = match == null ? "Режим " + mode : "";
+            loading = prev;
+        }
+
+        void LoadOsRecovery()
+        {
+            int rec = biosOk ? Safe(() => Bios.GetOsAutoRecovery(), -1) : -1;
+            OsRecoveryCard.Visibility = rec >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (rec < 0) return;
+            bool prev = loading;
+            loading = true;
+            OsRecoverySwitch.IsOn = rec == 1;
+            loading = prev;
+        }
+
+        void LoadEyeCare()
+        {
+            string mode = EyeCare.Normalize(cfg.Get("EyeCareMode"));
+            bool prev = loading;
+            loading = true;
+            foreach (ComboBoxItem it in EyeCareCombo.Items)
+                if ((string)it.Tag == mode) EyeCareCombo.SelectedItem = it;
+            loading = prev;
+        }
+
         void RefreshSystem()
         {
             bool prev = loading;
             loading = true;
             autostartSwitch.IsOn = Autostart.IsInstalled();
+            autostartStatus.Text = Autostart.Status(CoreExe);
             loading = prev;
 
             bool coreRunning = Mutex.TryOpenExisting(@"Local\MBHelper.SingleInstance", out Mutex m);
@@ -730,6 +780,80 @@ namespace MBHelper.Settings
             }
         }
 
+        void KbdBlCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loading || KbdBlCombo.SelectedItem is not ComboBoxItem it) return;
+            int mode = int.Parse((string)it.Tag);
+            bool ok = Safe(() => Bios.SetKeyboardBacklightMode(mode), false);
+            Log.Write("settings: kbd backlight {0}: {1}", mode, ok ? "ok" : "failed");
+            if (!ok) KbdBlText.Text = "BIOS отклонил команду подсветки клавиатуры";
+            else KbdBlText.Text = "Управление режимом подсветки напрямую через BIOS";
+            LoadKbdBl();
+        }
+
+        void EyeCareCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loading || EyeCareCombo.SelectedItem is not ComboBoxItem it) return;
+            string mode = (string)it.Tag;
+            SetCfg("EyeCareMode", mode);
+        }
+
+        void OsRecovery_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (loading) return;
+            bool on = OsRecoverySwitch.IsOn;
+            bool ok = Safe(() => Bios.SetOsAutoRecovery(on), false);
+            Log.Write("settings: os auto recovery {0}: {1}", on ? "on" : "off", ok ? "ok" : "failed");
+            LoadOsRecovery();
+            if (!ok) OsRecoveryText.Text = "BIOS отклонил настройку";
+        }
+
+        string lastNfcUid = "";
+
+        async void NfcProbe_Click(object sender, RoutedEventArgs e)
+        {
+            NfcProbeBtn.IsEnabled = false;
+            NfcSpinner.IsActive = true;
+            NfcSpinner.Visibility = Visibility.Visible;
+            NfcStatusText.Text = "Опрос ACPI\\NTAG0001 и \\\\.\\SPBNFCDRIVER…";
+            NfcErrorText.Visibility = Visibility.Collapsed;
+            NfcNoteText.Visibility = Visibility.Collapsed;
+
+            NfcProbeResult res = await System.Threading.Tasks.Task.Run(() => Safe(() => NfcTag.Probe(), new NfcProbeResult { Error = "Исключение при опросе NFC" }));
+
+            NfcSpinner.IsActive = false;
+            NfcSpinner.Visibility = Visibility.Collapsed;
+            NfcProbeBtn.IsEnabled = true;
+
+            NfcStatusText.Text = $"Оборудование: {(res.HardwarePresent ? "найдено" : "не найдено")} · " +
+                                 $"Драйвер: {(res.DeviceOpened ? "открыт" : "не открыт")} · " +
+                                 $"I2C цель: {(res.TargetOpened ? "подключена" : "нет")}";
+
+            lastNfcUid = res.UidHex ?? "";
+            NfcCopyUidBtn.IsEnabled = lastNfcUid.Length > 0;
+            NfcUidText.Visibility = lastNfcUid.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            NfcUidText.Text = lastNfcUid.Length > 0 ? "UID: " + lastNfcUid : "";
+
+            NfcNdefText.Visibility = !string.IsNullOrEmpty(res.NdefSummary) ? Visibility.Visible : Visibility.Collapsed;
+            NfcNdefText.Text = !string.IsNullOrEmpty(res.NdefSummary) ? "NDEF: " + res.NdefSummary : "";
+
+            NfcErrorText.Visibility = !string.IsNullOrEmpty(res.Error) ? Visibility.Visible : Visibility.Collapsed;
+            NfcErrorText.Text = !string.IsNullOrEmpty(res.Error) ? "Ошибка: " + res.Error : "";
+
+            NfcNoteText.Visibility = !string.IsNullOrEmpty(res.Note) ? Visibility.Visible : Visibility.Collapsed;
+            NfcNoteText.Text = res.Note ?? "";
+
+            NfcDumpBox.Text = res.RawDumpHex ?? "";
+        }
+
+        void NfcCopyUid_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(lastNfcUid)) return;
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(lastNfcUid);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+        }
+
         void ConfigToggle_Toggled(object sender, RoutedEventArgs e)
         {
             if (loading) return;
@@ -753,11 +877,32 @@ namespace MBHelper.Settings
 
         void OsdDemo_Click(object sender, RoutedEventArgs e) => Ipc.Signal(Ipc.OsdDemo);
 
-        void Autostart_Toggled(object sender, RoutedEventArgs e)
+        async void Autostart_Toggled(object sender, RoutedEventArgs e)
         {
             if (loading) return;
-            bool ok = autostartSwitch.IsOn ? Autostart.Install(CoreExe) : Autostart.Remove();
-            if (!ok) { loading = true; autostartSwitch.IsOn = Autostart.IsInstalled(); loading = false; }
+            await ChangeAutostart(autostartSwitch.IsOn);
+        }
+
+        async System.Threading.Tasks.Task ChangeAutostart(bool enabled)
+        {
+            if (changingAutostart) return;
+            changingAutostart = true;
+            autostartSwitch.IsEnabled = false;
+            try
+            {
+                using var process = Process.Start(new ProcessStartInfo(CoreExe,
+                    enabled ? "--install-autostart" : "--remove-autostart") { UseShellExecute = true });
+                await process.WaitForExitAsync();
+                RefreshSystem();
+                if (process.ExitCode != 0) autostartStatus.Text = "Не удалось изменить автозапуск. Подробности: " + Log.FilePath;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("settings: autostart: " + ex);
+                RefreshSystem();
+                autostartStatus.Text = "Ошибка автозапуска: " + ex.Message;
+            }
+            finally { changingAutostart = false; autostartSwitch.IsEnabled = true; }
         }
 
         void StartCore_Click(object sender, RoutedEventArgs e)

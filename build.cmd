@@ -21,20 +21,33 @@ if not exist "%CSC%" (
 )
 if not exist %OUT% mkdir %OUT%
 "%CSC%" /nologo /target:winexe /platform:x64 /optimize+ /out:%OUT%\MBHelper.exe /win32manifest:src\app.manifest /win32icon:src\MBHelper.ico ^
-  /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll ^
+  /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Xml.dll ^
   src\*.cs
 if errorlevel 1 exit /b 1
 echo Built %OUT%\MBHelper.exe
 
-where dotnet >nul 2>nul
-if errorlevel 1 (
+set DOTNET_EXE=
+for /f "delims=" %%i in ('where dotnet 2^>nul') do if not defined DOTNET_EXE set "DOTNET_EXE=%%i"
+if defined DOTNET_EXE (
+  "%DOTNET_EXE%" --list-sdks 2>nul | findstr /r "." >nul
+  if errorlevel 1 set DOTNET_EXE=
+)
+if not defined DOTNET_EXE if exist "%USERPROFILE%\.dotnet\dotnet.exe" (
+  "%USERPROFILE%\.dotnet\dotnet.exe" --list-sdks 2>nul | findstr /r "." >nul
+  if not errorlevel 1 (
+    set "DOTNET_EXE=%USERPROFILE%\.dotnet\dotnet.exe"
+    set "DOTNET_ROOT=%USERPROFILE%\.dotnet"
+    set "PATH=%USERPROFILE%\.dotnet;%PATH%"
+  )
+)
+if not defined DOTNET_EXE (
   echo .NET SDK not found - skipping the WinUI settings window. The tray menu still works.
   exit /b 0
 )
 if "%PORTABLE%"=="1" (
-  dotnet publish settings\MBHelper.Settings.csproj -c Release -p:Portable=true -o %OUT%\settings -nologo -v:q
+  "%DOTNET_EXE%" publish settings\MBHelper.Settings.csproj -c Release -p:Portable=true -o %OUT%\settings -nologo -v:q
 ) else (
-  dotnet build settings\MBHelper.Settings.csproj -c Release -o %OUT%\settings -nologo -v:q
+  "%DOTNET_EXE%" build settings\MBHelper.Settings.csproj -c Release -o %OUT%\settings -nologo -v:q
 )
 if errorlevel 1 exit /b 1
 echo Built %OUT%\settings\MBHelper.Settings.exe

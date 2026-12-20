@@ -63,6 +63,7 @@ namespace MBHelper
             new[] { "OsdSeconds", "1.6", "Сколько секунд показывать OSD" },
             new[] { "OsdPosition", "bottom", "bottom / top / center" },
             new[] { "ShowUnknownKeys", "false", "Показывать OSD с кодом для неизвестных клавиш (для отладки)" },
+            new[] { "EyeCareMode", "off", "Защита глаз (фильтр синего света): off / low / medium / high" },
             new[] { "FnPMode", "", "Служебное: последнее известное состояние Fn+P (on/off/hunter), пишет сама программа" },
             new[] { "FnPTime", "", "Служебное: когда было последнее нажатие Fn+P" },
             new[] { "SeenKeys", "", "Служебное: Fn-клавиши, которые этот ноутбук присылал (id через запятую)" },
