@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -268,7 +269,19 @@ namespace MBHelper
                 case "next": MediaKey(0xB0); break;
                 case "prev": MediaKey(0xB1); break;
                 default:
-                    if (act.StartsWith("run:", StringComparison.OrdinalIgnoreCase))
+                    if (act.StartsWith("key:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string combo = act.Substring(4).Trim();
+                        Log.Write("hotkey {0} -> {1}", id, combo);
+                        InputSend.SendCombo(combo);
+                    }
+                    else if (act.StartsWith("macro:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string spec = act.Substring(6).Trim();
+                        Log.Write("macro {0} -> {1}", id, spec);
+                        InputSend.RunMacro(spec);
+                    }
+                    else if (act.StartsWith("run:", StringComparison.OrdinalIgnoreCase))
                     {
                         string spec = act.Substring(4);
                         int bar = spec.IndexOf('|');
@@ -705,25 +718,87 @@ namespace MBHelper
 
         void SetTrayIcon(PerfMode m)
         {
-            int size = SystemInformation.SmallIconSize.Width;
-            using (var g0 = Graphics.FromHwnd(IntPtr.Zero)) size = (int)Math.Round(16 * g0.DpiX / 96f);
-            bool lightTaskbar = false;
-            try { object v = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0); lightTaskbar = v is int && (int)v == 1; } catch { }
-            Color fg = lightTaskbar ? Color.FromArgb(30, 30, 30) : Color.White;
-            if (m == PerfMode.Performance) fg = Orange;
-            else if (m == PerfMode.Eco) fg = Green;
-            string glyph = m == PerfMode.Performance ? Glyph.Lightning : m == PerfMode.Eco ? Glyph.Leaf : Glyph.Gauge;
+            int size = 16;
+            using (var g0 = Graphics.FromHwnd(IntPtr.Zero)) size = Math.Max(16, (int)Math.Round(16 * g0.DpiX / 96f));
+            float s = size / 256f;
 
-            using (var bmp = new Bitmap(size, size))
+            // Signature HonorFree broken-ring Fluent 2 tray icons (see fluent-ring-icons skill)
+            Color arcA, arcB, innerA, innerB;
+            if (m == PerfMode.Performance)
+            {
+                arcA = Color.FromArgb(255, 179, 107); arcB = Color.FromArgb(232, 83, 73);
+                innerA = Color.FromArgb(255, 224, 130); innerB = Color.FromArgb(255, 138, 101);
+            }
+            else if (m == PerfMode.Eco)
+            {
+                arcA = Color.FromArgb(107, 242, 222); arcB = Color.FromArgb(0, 178, 148);
+                innerA = Color.FromArgb(110, 240, 170); innerB = Color.FromArgb(0, 150, 120);
+            }
+            else
+            {
+                arcA = Color.FromArgb(96, 205, 255); arcB = Color.FromArgb(0, 103, 192);
+                innerA = Color.FromArgb(0, 183, 195); innerB = Color.FromArgb(96, 205, 255);
+            }
+
+            using (var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
             {
                 using (var g = Graphics.FromImage(bmp))
-                using (var f = new Font(Glyph.Family, size * 0.82f, GraphicsUnit.Pixel))
-                using (var b = new SolidBrush(fg))
                 {
-                    g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                    g.CompositingQuality = CompositingQuality.HighQuality;
                     g.Clear(Color.Transparent);
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(glyph, f, b, new RectangleF(0, 0, size, size + size * 0.06f), sf);
+
+                    // Broken ring (thickened for 16-24 px tray legibility)
+                    using (var br = new LinearGradientBrush(new PointF(28 * s, 28 * s), new PointF(228 * s, 228 * s), arcA, arcB))
+                    using (var pen = new Pen(br, 26f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        g.DrawArc(pen, 28 * s, 28 * s, 200 * s, 200 * s, 60, 225);
+
+                    if (m == PerfMode.Performance)
+                    {
+                        // Bold bolt breaking out
+                        var pts = new[] {
+                            new PointF(146 * s, 52 * s),
+                            new PointF(92 * s, 136 * s),
+                            new PointF(128 * s, 136 * s),
+                            new PointF(112 * s, 204 * s),
+                            new PointF(172 * s, 118 * s),
+                            new PointF(134 * s, 118 * s)
+                        };
+                        using (var br = new LinearGradientBrush(new PointF(100 * s, 52 * s), new PointF(160 * s, 204 * s), innerA, innerB))
+                            g.FillPolygon(br, pts);
+                    }
+                    else if (m == PerfMode.Eco)
+                    {
+                        // Clean Fluent leaf droplet
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddBezier(88 * s, 174 * s, 88 * s, 108 * s, 136 * s, 68 * s, 206 * s, 58 * s);
+                            p.AddBezier(206 * s, 58 * s, 198 * s, 132 * s, 154 * s, 174 * s, 88 * s, 174 * s);
+                            p.CloseFigure();
+                            using (var br = new LinearGradientBrush(new PointF(88 * s, 174 * s), new PointF(206 * s, 58 * s), innerB, innerA))
+                                g.FillPath(br, p);
+                        }
+                    }
+                    else
+                    {
+                        // Balanced: mini soaring bird wing matching F3-D app icon
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddBezier(58 * s, 114 * s, 96 * s, 62 * s, 134 * s, 90 * s, 138 * s, 146 * s);
+                            p.AddBezier(138 * s, 146 * s, 106 * s, 126 * s, 80 * s, 126 * s, 58 * s, 114 * s);
+                            p.CloseFigure();
+                            using (var b = new SolidBrush(Color.FromArgb(0, 120, 212))) g.FillPath(b, p);
+                        }
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddBezier(226 * s, 52 * s, 162 * s, 56 * s, 128 * s, 98 * s, 118 * s, 184 * s);
+                            p.AddBezier(118 * s, 184 * s, 154 * s, 140 * s, 188 * s, 118 * s, 226 * s, 52 * s);
+                            p.CloseFigure();
+                            using (var br = new LinearGradientBrush(new PointF(118 * s, 184 * s), new PointF(226 * s, 52 * s), innerA, innerB))
+                                g.FillPath(br, p);
+                        }
+                    }
                 }
                 IntPtr h = bmp.GetHicon();
                 var icon = Icon.FromHandle(h);

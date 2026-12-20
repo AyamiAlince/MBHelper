@@ -221,13 +221,15 @@ namespace MBHelper.Settings
         {
             string current = cfg.KeyAction(def.Id);
             bool isRun = current.StartsWith("run:", StringComparison.OrdinalIgnoreCase);
+            bool isKey = current.StartsWith("key:", StringComparison.OrdinalIgnoreCase);
+            bool isMacro = current.StartsWith("macro:", StringComparison.OrdinalIgnoreCase);
 
             var combo = new ComboBox { MinWidth = 260 };
             foreach (var a in KeyInfo.Actions)
             {
                 var item = new ComboBoxItem { Tag = a[0], Content = a[0] == "default" ? "По умолчанию" : a[1] };
                 combo.Items.Add(item);
-                if (a[0] == current || (isRun && a[0] == "run")) combo.SelectedItem = item;
+                if (a[0] == current || (isRun && a[0] == "run") || (isKey && a[0] == "key") || (isMacro && a[0] == "macro")) combo.SelectedItem = item;
             }
             if (combo.SelectedItem == null) combo.SelectedIndex = 0;
 
@@ -238,9 +240,37 @@ namespace MBHelper.Settings
                 desc.Text = a == "default" ? def.DefaultText
                           : a == "none" ? "Ничего не делает"
                           : a.StartsWith("run:", StringComparison.OrdinalIgnoreCase) ? "Запускает " + a.Substring(4).Replace("|", " ")
+                          : a.StartsWith("key:", StringComparison.OrdinalIgnoreCase) ? "Клавиши: " + a.Substring(4)
+                          : a.StartsWith("macro:", StringComparison.OrdinalIgnoreCase) ? "Макрос: " + a.Substring(6)
                           : Array.Find(KeyInfo.Actions, x => x[0] == a)?[1] ?? a;
             }
             UpdateDesc();
+
+            // hotkey editor, shown for "key"
+            var keyBox = new TextBox { PlaceholderText = "Например: Ctrl+Shift+Esc или Win+V", Width = 340, Text = isKey ? current.Substring(4) : "" };
+            var keySave = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            var keyPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isKey ? Visibility.Visible : Visibility.Collapsed };
+            keyPanel.Children.Add(keyBox);
+            keyPanel.Children.Add(keySave);
+            keySave.Click += (s, e) =>
+            {
+                if (keyBox.Text.Trim().Length == 0) return;
+                SetCfg("Key." + def.Id, "key:" + keyBox.Text.Trim());
+                UpdateDesc();
+            };
+
+            // macro editor, shown for "macro"
+            var macroBox = new TextBox { PlaceholderText = "Например: Ctrl+C;wait:120;Win+V;type:hi", Width = 420, Text = isMacro ? current.Substring(6) : "" };
+            var macroSave = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            var macroPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isMacro ? Visibility.Visible : Visibility.Collapsed };
+            macroPanel.Children.Add(macroBox);
+            macroPanel.Children.Add(macroSave);
+            macroSave.Click += (s, e) =>
+            {
+                if (macroBox.Text.Trim().Length == 0) return;
+                SetCfg("Key." + def.Id, "macro:" + macroBox.Text.Trim());
+                UpdateDesc();
+            };
 
             // program / link editor, shown for "run"
             string spec = isRun ? current.Substring(4) : "";
@@ -271,7 +301,9 @@ namespace MBHelper.Settings
                 if (loading || combo.SelectedItem is not ComboBoxItem it) return;
                 string a = (string)it.Tag;
                 runPanel.Visibility = a == "run" ? Visibility.Visible : Visibility.Collapsed;
-                if (a == "run") return; // saved with the button
+                keyPanel.Visibility = a == "key" ? Visibility.Visible : Visibility.Collapsed;
+                macroPanel.Visibility = a == "macro" ? Visibility.Visible : Visibility.Collapsed;
+                if (a == "run" || a == "key" || a == "macro") return; // saved with the button
                 SetCfg("Key." + def.Id, a == "default" ? "" : a);
                 UpdateDesc();
             };
@@ -283,6 +315,8 @@ namespace MBHelper.Settings
             border.Child = null;
             outer.Children.Add(grid);
             outer.Children.Add(runPanel);
+            outer.Children.Add(keyPanel);
+            outer.Children.Add(macroPanel);
             border.Child = outer;
             return border;
         }
