@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.0.0; leave empty to only upload build artifacts)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -14,13 +19,32 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout (full history for changelog)
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME.StartsWith('v')) {
+            $tag = $env:GITHUB_REF_NAME
+            $publish = 'true'
+          } elseif ('${{ github.event.inputs.tag }}' -match '^v') {
+            $tag = '${{ github.event.inputs.tag }}'
+            $publish = 'true'
+          } else {
+            $tag = 'dev-' + (git rev-parse --short HEAD)
+            $publish = 'false'
+          }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "publish=$publish" >> $env:GITHUB_OUTPUT
 
       - name: Build standard (bin)
         shell: cmd
@@ -30,22 +54,75 @@ jobs:
         shell: cmd
         run: build.cmd portable
 
-      - name: Package zip archives
+      - name: Package archives & SHA256 checksums
         shell: pwsh
         run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "bin\*" -DestinationPath "dist\MBHelper-win-x64.zip" -Force
-          Compress-Archive -Path "bin-portable\*" -DestinationPath "dist\MBHelper-portable-win-x64.zip" -Force
+          $stdZip = "dist\MBHelper-$tag-win-x64.zip"
+          $portZip = "dist\MBHelper-$tag-portable-win-x64.zip"
+          Compress-Archive -Path "bin\*" -DestinationPath $stdZip -Force
+          Compress-Archive -Path "bin-portable\*" -DestinationPath $portZip -Force
+          $sums = @()
+          foreach ($f in @($stdZip, $portZip)) {
+            $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLower()
+            $sums += "$h  $(Split-Path $f -Leaf)"
+          }
+          $sums | Set-Content -Path "dist\SHA256SUMS.txt" -Encoding ASCII
 
-      - name: Upload artifacts
+      - name: Generate structured changelog
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $tags = @(git tag --list 'v*' --sort=-creatordate)
+          $prev = $tags | Where-Object { $_ -ne $tag } | Select-Object -First 1
+          $range = if ($prev) { "$prev..HEAD" } else { "HEAD" }
+          $raw = @(git log $range --no-merges --pretty=format:"%h%x09%s")
+
+          $feat = @(); $fix = @(); $docs = @(); $other = @()
+          foreach ($line in $raw) {
+            if (-not $line) { continue }
+            $parts = $line -split "`t", 2
+            $sha = $parts[0]; $msg = $parts[1]
+            $entry = "- $msg ($sha)"
+            if ($msg -match '^feat(\(.+\))?:') { $feat += $entry }
+            elseif ($msg -match '^fix(\(.+\))?:') { $fix += $entry }
+            elseif ($msg -match '^docs(\(.+\))?:') { $docs += $entry }
+            else { $other += $entry }
+          }
+
+          $notes = @("## MBHelper $tag", "")
+          if ($feat.Count)  { $notes += "### ✨ Features"; $notes += $feat; $notes += "" }
+          if ($fix.Count)   { $notes += "### 🐛 Fixes"; $notes += $fix; $notes += "" }
+          if ($docs.Count)  { $notes += "### 📚 Documentation"; $notes += $docs; $notes += "" }
+          if ($other.Count) { $notes += "### 🔧 Maintenance"; $notes += $other; $notes += "" }
+          if ($prev) {
+            $notes += "**Full Changelog:** https://github.com/$env:GITHUB_REPOSITORY/compare/$prev...$tag"
+            $notes += ""
+          }
+          $notes += "### 📦 Downloads"
+          $notes += "- **Standard** (`MBHelper-$tag-win-x64.zip`) — smaller (~38 MB), requires .NET 10 Runtime & Windows App Runtime."
+          $notes += "- **Portable** (`MBHelper-$tag-portable-win-x64.zip`) — self-contained (2 single-file exes, no runtime required)."
+          $notes += "- **Checksums** — verified in `SHA256SUMS.txt`."
+          $notes -join "`n" | Set-Content -Path "dist\release_notes.md" -Encoding UTF8
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MBHelper-win-x64
-          path: dist\*.zip
+          name: MBHelper-${{ steps.meta.outputs.tag }}
+          path: |
+            dist\*.zip
+            dist\SHA256SUMS.txt
+            dist\release_notes.md
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.meta.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist\*.zip
-          generate_release_notes: true
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: MBHelper ${{ steps.meta.outputs.tag }}
+          body_path: dist\release_notes.md
+          files: |
+            dist\*.zip
+            dist\SHA256SUMS.txt
+          make_latest: true
