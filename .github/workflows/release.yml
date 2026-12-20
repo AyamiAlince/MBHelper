@@ -46,19 +46,49 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "publish=$publish" >> $env:GITHUB_OUTPUT
 
-      - name: Build portable (bin-portable — default)
-        shell: cmd
-        run: build.cmd
+      - name: Build single-file portable MBHelper.exe & slim build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (-not (Test-Path $csc)) { throw "csc.exe not found: $csc" }
 
-      - name: Build slim (bin)
-        shell: cmd
-        run: build.cmd slim
+          New-Item -ItemType Directory -Force -Path 'bin', 'bin-portable', 'dist' | Out-Null
+
+          # 1. Slim build (bin\)
+          $srcFiles = (Get-ChildItem -Path 'src\*.cs' | ForEach-Object { $_.FullName })
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:bin\MBHelper.exe /win32manifest:src\app.manifest /win32icon:src\MBHelper.ico /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Xml.dll $srcFiles
+          if ($LASTEXITCODE -ne 0) { throw "csc slim build failed ($LASTEXITCODE)" }
+
+          dotnet build settings\MBHelper.Settings.csproj -c Release -o bin\settings -nologo -v:q
+          if ($LASTEXITCODE -ne 0) { throw "dotnet slim build failed ($LASTEXITCODE)" }
+
+          # 2. Portable single-file build (bin-portable\MBHelper.exe)
+          $stage = Join-Path $env:TEMP 'MBHelperSettingsStage'
+          $payload = Join-Path $env:TEMP 'MBHelperSettingsPayload.gz'
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          dotnet publish settings\MBHelper.Settings.csproj -c Release -p:Portable=true -o $stage -nologo -v:q
+          if ($LASTEXITCODE -ne 0) { throw "dotnet portable publish failed ($LASTEXITCODE)" }
+
+          $settingsExe = Join-Path $stage 'MBHelper.Settings.exe'
+          if (-not (Test-Path $settingsExe)) { throw "Missing $settingsExe" }
+
+          $in = [System.IO.File]::OpenRead($settingsExe)
+          $out = [System.IO.File]::Create($payload)
+          $gz = New-Object System.IO.Compression.GZipStream($out, [System.IO.Compression.CompressionLevel]::Optimal)
+          $in.CopyTo($gz)
+          $gz.Dispose(); $out.Dispose(); $in.Dispose()
+
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /out:bin-portable\MBHelper.exe /win32manifest:src\app.manifest /win32icon:src\MBHelper.ico /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Xml.dll "/resource:$payload,SettingsPayload.gz" $srcFiles
+          if ($LASTEXITCODE -ne 0) { throw "csc portable build failed ($LASTEXITCODE)" }
+
+          Write-Host ("Built bin-portable\MBHelper.exe ({0:N1} MB)" -f ((Get-Item 'bin-portable\MBHelper.exe').Length / 1MB))
 
       - name: Package archives & SHA256 checksums
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $tag = '${{ steps.meta.outputs.tag }}'
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
           $singleExe = "dist\MBHelper.exe"
           $stdZip = "dist\MBHelper-$tag-win-x64.zip"
           $portZip = "dist\MBHelper-$tag-portable-win-x64.zip"
@@ -103,8 +133,9 @@ jobs:
             $notes += ""
           }
           $notes += "### 📦 Downloads"
-          $notes += "- **Standard** (`MBHelper-$tag-win-x64.zip`) — smaller (~38 MB), requires .NET 10 Runtime & Windows App Runtime."
-          $notes += "- **Portable** (`MBHelper-$tag-portable-win-x64.zip`) — self-contained (2 single-file exes, no runtime required)."
+          $notes += "- **Single EXE** (`MBHelper.exe`) — true portable single file, no extra folders or runtimes needed."
+          $notes += "- **Portable ZIP** (`MBHelper-$tag-portable-win-x64.zip`)."
+          $notes += "- **Slim ZIP** (`MBHelper-$tag-win-x64.zip`) — smaller (~38 MB), requires .NET 10 Runtime & Windows App Runtime."
           $notes += "- **Checksums** — verified in `SHA256SUMS.txt`."
           $notes -join "`n" | Set-Content -Path "dist\release_notes.md" -Encoding UTF8
 
