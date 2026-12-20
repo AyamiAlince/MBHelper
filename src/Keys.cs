@@ -60,8 +60,8 @@ namespace MBHelper
             new[] { "next", "Следующий трек" },
             new[] { "prev", "Предыдущий трек" },
             new[] { "run", "Запустить программу или ссылку…" },
-            new[] { "key", "Горячая клавиша (key:Ctrl+Shift+Esc)" },
-            new[] { "macro", "Макрос (macro:Ctrl+C;wait:120;Win+V)" },
+            new[] { "key", "Горячая клавиша" },
+            new[] { "macro", "Макрос" },
         };
 
         public static KeyDef Find(int code)

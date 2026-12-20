@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Management;
@@ -120,6 +121,162 @@ namespace MBHelper.Settings
             var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
             pw = Math.Min(pw, area.Width); ph = Math.Min(ph, area.Height);
             AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - pw) / 2, area.Y + (area.Height - ph) / 2, pw, ph));
+            if (AppWindow.Presenter is OverlappedPresenter op)
+            {
+                op.PreferredMinimumWidth = Math.Min((int)(920 * scale), area.Width);
+                op.PreferredMinimumHeight = Math.Min((int)(640 * scale), area.Height);
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern short GetAsyncKeyState(int vKey);
+
+        static string FormatVirtualKey(Windows.System.VirtualKey key)
+        {
+            int vk = (int)key;
+            if (vk >= 0x41 && vk <= 0x5A) return ((char)vk).ToString();
+            if (vk >= 0x30 && vk <= 0x39) return ((char)vk).ToString();
+            if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x6F);
+            switch (vk)
+            {
+                case 0x0D: return "Enter";
+                case 0x09: return "Tab";
+                case 0x1B: return "Esc";
+                case 0x20: return "Space";
+                case 0x08: return "Backspace";
+                case 0x2E: return "Delete";
+                case 0x2D: return "Insert";
+                case 0x24: return "Home";
+                case 0x23: return "End";
+                case 0x21: return "PgUp";
+                case 0x22: return "PgDn";
+                case 0x25: return "Left";
+                case 0x26: return "Up";
+                case 0x27: return "Right";
+                case 0x28: return "Down";
+                case 0x2C: return "PrintScreen";
+                case 0xBD: return "-";
+                case 0xBB: return "=";
+                case 0xDB: return "[";
+                case 0xDD: return "]";
+                case 0xDC: return "\\";
+                case 0xBA: return ";";
+                case 0xDE: return "'";
+                case 0xBC: return ",";
+                case 0xBE: return ".";
+                case 0xBF: return "/";
+                case 0xC0: return "`";
+                case 0xAD: return "VolumeMute";
+                case 0xAE: return "VolumeDown";
+                case 0xAF: return "VolumeUp";
+                case 0xB0: return "MediaNext";
+                case 0xB1: return "MediaPrev";
+                case 0xB2: return "MediaStop";
+                case 0xB3: return "MediaPlay";
+                default: return null;
+            }
+        }
+
+        static bool IsModifierVk(int vk)
+        {
+            return vk == 0x10 || vk == 0xA0 || vk == 0xA1 ||
+                   vk == 0x11 || vk == 0xA2 || vk == 0xA3 ||
+                   vk == 0x12 || vk == 0xA4 || vk == 0xA5 ||
+                   vk == 0x5B || vk == 0x5C;
+        }
+
+        static string CaptureComboFromEvent(Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            int vk = (int)e.Key;
+            if (IsModifierVk(vk)) return null;
+            string name = FormatVirtualKey(e.Key);
+            if (name == null) return null;
+
+            var parts = new List<string>();
+            if ((GetAsyncKeyState(0x11) & 0x8000) != 0) parts.Add("Ctrl");
+            if ((GetAsyncKeyState(0x12) & 0x8000) != 0) parts.Add("Alt");
+            if ((GetAsyncKeyState(0x10) & 0x8000) != 0) parts.Add("Shift");
+            if ((GetAsyncKeyState(0x5B) & 0x8000) != 0 || (GetAsyncKeyState(0x5C) & 0x8000) != 0) parts.Add("Win");
+            parts.Add(name);
+            return string.Join("+", parts);
+        }
+
+        static Border KeycapPill(string text)
+        {
+            var res = Application.Current.Resources;
+            return new Border
+            {
+                Background = (Microsoft.UI.Xaml.Media.Brush)res["ControlFillColorSecondaryBrush"],
+                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)res["ControlStrokeColorDefaultBrush"],
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(8, 3, 8, 3),
+                Child = new TextBlock { Text = text, FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }
+            };
+        }
+
+        async void CaptureHotkeyDialog(string title, Action<string> onCaptured)
+        {
+            string captured = null;
+            var display = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 36 };
+            void ShowHint(string msg)
+            {
+                display.Children.Clear();
+                display.Children.Add(new TextBlock { Text = msg, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center });
+            }
+            void ShowCombo(string combo)
+            {
+                display.Children.Clear();
+                var parts = combo.Split('+');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    if (i > 0) display.Children.Add(new TextBlock { Text = "+", Opacity = 0.5, VerticalAlignment = VerticalAlignment.Center });
+                    display.Children.Add(KeycapPill(parts[i]));
+                }
+            }
+            ShowHint("Нажмите сочетание клавиш…");
+
+            var body = new StackPanel { Spacing = 12, MinWidth = 340 };
+            body.Children.Add(new Border
+            {
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentFillColorDefaultBrush"],
+                BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(14, 16, 14, 16),
+                Child = display
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = "Поддерживаются Ctrl, Alt, Shift, Win + буквы, цифры, F1–F24, стрелки, Space, Enter и т.д.",
+                FontSize = 12, Opacity = 0.65, TextWrapping = TextWrapping.Wrap
+            });
+
+            var dlg = new ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = title,
+                Content = body,
+                PrimaryButtonText = "Сохранить",
+                CloseButtonText = "Отмена",
+                DefaultButton = ContentDialogButton.Primary,
+                IsPrimaryButtonEnabled = false
+            };
+
+            dlg.PreviewKeyDown += (s, e) =>
+            {
+                if ((int)e.Key == 0x1B && (GetAsyncKeyState(0x11) & 0x8000) == 0 && (GetAsyncKeyState(0x12) & 0x8000) == 0 && (GetAsyncKeyState(0x10) & 0x8000) == 0)
+                    return; // bare Esc cancels dialog
+                string combo = CaptureComboFromEvent(e);
+                if (combo == null) { e.Handled = true; return; }
+                captured = combo;
+                ShowCombo(combo);
+                dlg.IsPrimaryButtonEnabled = true;
+                e.Handled = true;
+            };
+
+            if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrEmpty(captured))
+                onCaptured(captured);
         }
 
         void BringToFront()
@@ -246,31 +403,132 @@ namespace MBHelper.Settings
             }
             UpdateDesc();
 
-            // hotkey editor, shown for "key"
-            var keyBox = new TextBox { PlaceholderText = "Например: Ctrl+Shift+Esc или Win+V", Width = 340, Text = isKey ? current.Substring(4) : "" };
-            var keySave = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-            var keyPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isKey ? Visibility.Visible : Visibility.Collapsed };
-            keyPanel.Children.Add(keyBox);
-            keyPanel.Children.Add(keySave);
-            keySave.Click += (s, e) =>
+            // hotkey editor, shown for "key" (interactive capture + keycaps + quick presets)
+            string currentCombo = isKey ? current.Substring(4) : "";
+            var keyPills = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+            void RenderKeyPills(string combo)
             {
-                if (keyBox.Text.Trim().Length == 0) return;
-                SetCfg("Key." + def.Id, "key:" + keyBox.Text.Trim());
-                UpdateDesc();
-            };
+                keyPills.Children.Clear();
+                if (string.IsNullOrEmpty(combo))
+                {
+                    keyPills.Children.Add(new TextBlock { Text = "Не назначено", Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
+                    return;
+                }
+                var parts = combo.Split('+');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    if (i > 0) keyPills.Children.Add(new TextBlock { Text = "+", Opacity = 0.5, VerticalAlignment = VerticalAlignment.Center });
+                    keyPills.Children.Add(KeycapPill(parts[i]));
+                }
+            }
+            RenderKeyPills(currentCombo);
 
-            // macro editor, shown for "macro"
-            var macroBox = new TextBox { PlaceholderText = "Например: Ctrl+C;wait:120;Win+V;type:hi", Width = 420, Text = isMacro ? current.Substring(6) : "" };
-            var macroSave = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-            var macroPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isMacro ? Visibility.Visible : Visibility.Collapsed };
-            macroPanel.Children.Add(macroBox);
-            macroPanel.Children.Add(macroSave);
-            macroSave.Click += (s, e) =>
+            var recBtn = new Button { Content = "Записать клавиши…", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            recBtn.Click += (s, e) => CaptureHotkeyDialog("Запись горячей клавиши", combo =>
             {
-                if (macroBox.Text.Trim().Length == 0) return;
-                SetCfg("Key." + def.Id, "macro:" + macroBox.Text.Trim());
+                currentCombo = combo;
+                RenderKeyPills(combo);
+                SetCfg("Key." + def.Id, "key:" + combo);
                 UpdateDesc();
+            });
+
+            var keyTop = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            keyTop.Children.Add(recBtn);
+            keyTop.Children.Add(keyPills);
+
+            var presetRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            presetRow.Children.Add(new TextBlock { Text = "Быстро:", FontSize = 12, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
+            foreach (var preset in new[] { "Ctrl+Shift+Esc", "Win+V", "Win+D", "Alt+Tab", "Ctrl+W" })
+            {
+                string p = preset;
+                var pb = new Button { Content = p, Padding = new Thickness(8, 3, 8, 3), FontSize = 12 };
+                pb.Click += (s, e) =>
+                {
+                    currentCombo = p;
+                    RenderKeyPills(p);
+                    SetCfg("Key." + def.Id, "key:" + p);
+                    UpdateDesc();
+                };
+                presetRow.Children.Add(pb);
+            }
+
+            var keyPanel = new StackPanel { Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isKey ? Visibility.Visible : Visibility.Collapsed };
+            keyPanel.Children.Add(keyTop);
+            keyPanel.Children.Add(presetRow);
+
+            // visual macro builder, shown for "macro"
+            var macroSteps = new List<string>();
+            if (isMacro)
+            {
+                foreach (var st in current.Substring(6).Split(';'))
+                {
+                    string t = st.Trim();
+                    if (t.Length > 0) macroSteps.Add(t);
+                }
+            }
+            var stepChips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var stepScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = stepChips };
+
+            void SaveMacro()
+            {
+                SetCfg("Key." + def.Id, macroSteps.Count > 0 ? "macro:" + string.Join(";", macroSteps) : "none");
+                UpdateDesc();
+            }
+            void RenderMacroSteps()
+            {
+                stepChips.Children.Clear();
+                if (macroSteps.Count == 0)
+                {
+                    stepChips.Children.Add(new TextBlock { Text = "Шагов пока нет — добавьте клавишу, паузу или текст", Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
+                    return;
+                }
+                for (int i = 0; i < macroSteps.Count; i++)
+                {
+                    int idx = i;
+                    string sLabel = macroSteps[i];
+                    if (sLabel.StartsWith("wait:", StringComparison.OrdinalIgnoreCase)) sLabel = "⏱ " + sLabel.Substring(5) + " мс";
+                    else if (sLabel.StartsWith("delay:", StringComparison.OrdinalIgnoreCase)) sLabel = "⏱ " + sLabel.Substring(6) + " мс";
+                    else if (sLabel.StartsWith("type:", StringComparison.OrdinalIgnoreCase)) sLabel = "\"" + sLabel.Substring(5) + "\"";
+
+                    var rm = new Button { Content = sLabel + "  ×", Padding = new Thickness(8, 3, 8, 3), FontSize = 12 };
+                    rm.Click += (s, e) => { macroSteps.RemoveAt(idx); RenderMacroSteps(); SaveMacro(); };
+                    stepChips.Children.Add(rm);
+                }
+            }
+            RenderMacroSteps();
+
+            var addKeyBtn = new Button { Content = "+ Клавиша", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            addKeyBtn.Click += (s, e) => CaptureHotkeyDialog("Добавить клавишу в макрос", combo =>
+            {
+                macroSteps.Add(combo);
+                RenderMacroSteps();
+                SaveMacro();
+            });
+            var addWaitBtn = new Button { Content = "+ Пауза 150 мс" };
+            addWaitBtn.Click += (s, e) => { macroSteps.Add("wait:150"); RenderMacroSteps(); SaveMacro(); };
+            var txtIn = new TextBox { PlaceholderText = "Текст…", Width = 140 };
+            var addTxtBtn = new Button { Content = "+ Текст" };
+            addTxtBtn.Click += (s, e) =>
+            {
+                if (txtIn.Text.Length == 0) return;
+                macroSteps.Add("type:" + txtIn.Text);
+                txtIn.Text = "";
+                RenderMacroSteps();
+                SaveMacro();
             };
+            var clearMacroBtn = new Button { Content = "Очистить" };
+            clearMacroBtn.Click += (s, e) => { macroSteps.Clear(); RenderMacroSteps(); SaveMacro(); };
+
+            var macroBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            macroBtns.Children.Add(addKeyBtn);
+            macroBtns.Children.Add(addWaitBtn);
+            macroBtns.Children.Add(txtIn);
+            macroBtns.Children.Add(addTxtBtn);
+            macroBtns.Children.Add(clearMacroBtn);
+
+            var macroPanel = new StackPanel { Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isMacro ? Visibility.Visible : Visibility.Collapsed };
+            macroPanel.Children.Add(stepScroll);
+            macroPanel.Children.Add(macroBtns);
 
             // program / link editor, shown for "run"
             string spec = isRun ? current.Substring(4) : "";
