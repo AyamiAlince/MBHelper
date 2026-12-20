@@ -59,12 +59,14 @@ jobs:
         run: |
           $tag = '${{ steps.meta.outputs.tag }}'
           New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $singleExe = "dist\MBHelper.exe"
           $stdZip = "dist\MBHelper-$tag-win-x64.zip"
           $portZip = "dist\MBHelper-$tag-portable-win-x64.zip"
+          Copy-Item -Path "bin-portable\MBHelper.exe" -Destination $singleExe -Force
           Compress-Archive -Path "bin\*" -DestinationPath $stdZip -Force
-          Compress-Archive -Path "bin-portable\*" -DestinationPath $portZip -Force
+          Compress-Archive -Path "bin-portable\MBHelper.exe" -DestinationPath $portZip -Force
           $sums = @()
-          foreach ($f in @($stdZip, $portZip)) {
+          foreach ($f in @($singleExe, $stdZip, $portZip)) {
             $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLower()
             $sums += "$h  $(Split-Path $f -Leaf)"
           }
@@ -111,6 +113,7 @@ jobs:
         with:
           name: MBHelper-${{ steps.meta.outputs.tag }}
           path: |
+            dist\MBHelper.exe
             dist\*.zip
             dist\SHA256SUMS.txt
             dist\release_notes.md
@@ -123,6 +126,7 @@ jobs:
           name: MBHelper ${{ steps.meta.outputs.tag }}
           body_path: dist\release_notes.md
           files: |
+            dist\MBHelper.exe
             dist\*.zip
             dist\SHA256SUMS.txt
           make_latest: true

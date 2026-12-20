@@ -101,10 +101,48 @@ namespace MBHelper
             get { return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.ExecutablePath), "settings", "MBHelper.Settings.exe"); }
         }
 
+        /// <summary>
+        /// Returns settings\MBHelper.Settings.exe if present (slim build), otherwise extracts the embedded
+        /// SettingsPayload.gz once into %LOCALAPPDATA%\MBHelper\runtime\ (true single-EXE portable build).
+        /// </summary>
+        static string ResolveSettingsExe()
+        {
+            string local = SettingsExe;
+            if (System.IO.File.Exists(local)) return local;
+
+            try
+            {
+                var asm = System.Reflection.Assembly.GetExecutingAssembly();
+                using (var res = asm.GetManifestResourceStream("SettingsPayload.gz"))
+                {
+                    if (res == null) return null;
+                    string tag = res.Length.ToString() + "-" + System.IO.File.GetLastWriteTimeUtc(Application.ExecutablePath).Ticks.ToString();
+                    string dir = System.IO.Path.Combine(Config.Dir, "runtime", tag);
+                    string target = System.IO.Path.Combine(dir, "MBHelper.Settings.exe");
+                    if (System.IO.File.Exists(target) && new System.IO.FileInfo(target).Length > 0)
+                        return target;
+
+                    System.IO.Directory.CreateDirectory(dir);
+                    string tmp = target + ".tmp";
+                    using (var gz = new System.IO.Compression.GZipStream(res, System.IO.Compression.CompressionMode.Decompress))
+                    using (var fs = System.IO.File.Create(tmp))
+                        gz.CopyTo(fs);
+                    if (System.IO.File.Exists(target)) System.IO.File.Delete(target);
+                    System.IO.File.Move(tmp, target);
+                    return target;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("extract embedded settings failed: " + ex.Message);
+                return null;
+            }
+        }
+
         void OpenSettings()
         {
-            string exe = SettingsExe;
-            if (!System.IO.File.Exists(exe)) { ShowMenuAtCursor(); return; }
+            string exe = ResolveSettingsExe();
+            if (string.IsNullOrEmpty(exe) || !System.IO.File.Exists(exe)) { ShowMenuAtCursor(); return; }
             try
             {
                 Native.AllowSetForegroundWindow(Native.ASFW_ANY);
