@@ -851,9 +851,17 @@ namespace MBHelper
             try { EyeCare.Restore(); } catch { }
             try { SystemEvents.PowerModeChanged -= OnPowerModeChanged; } catch { }
             try { statusTimer.Stop(); } catch { }
-            try { hotkeys.Stop(); } catch { }
             try { tray.Visible = false; tray.Dispose(); } catch { }
             try { osd.Dispose(); } catch { }
+            // Kill any open settings window too so "Exit" closes the whole app cleanly.
+            try
+            {
+                foreach (var p in Process.GetProcessesByName("MBHelper.Settings"))
+                    try { p.Kill(); } catch { }
+            }
+            catch { }
+            // Do not block UI thread on ManagementEventWatcher.Stop() (can hang on WMI COM).
+            try { System.Threading.ThreadPool.QueueUserWorkItem(delegate { try { hotkeys.Stop(); } catch { } }); } catch { }
             base.ExitThreadCore();
             Environment.Exit(0);
         }
