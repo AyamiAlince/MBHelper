@@ -810,14 +810,14 @@ namespace MBHelper
 
         protected override void ExitThreadCore()
         {
-            EyeCare.Restore();
-            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-            statusTimer.Stop();
-            hotkeys.Stop();
-            tray.Visible = false;
-            tray.Dispose();
-            osd.Dispose();
+            try { EyeCare.Restore(); } catch { }
+            try { SystemEvents.PowerModeChanged -= OnPowerModeChanged; } catch { }
+            try { statusTimer.Stop(); } catch { }
+            try { hotkeys.Stop(); } catch { }
+            try { tray.Visible = false; tray.Dispose(); } catch { }
+            try { osd.Dispose(); } catch { }
             base.ExitThreadCore();
+            Environment.Exit(0);
         }
     }
 }

@@ -530,18 +530,29 @@ namespace MBHelper.Settings
             macroPanel.Children.Add(stepScroll);
             macroPanel.Children.Add(macroBtns);
 
-            // program / link editor, shown for "run"
+            // program / link editor, shown for "run" (responsive 2-row Grid so it never clips at min window width)
             string spec = isRun ? current.Substring(4) : "";
             int bar = spec.IndexOf('|');
-            var target = new TextBox { PlaceholderText = "Программа, файл или ссылка", Width = 320, Text = bar >= 0 ? spec.Substring(0, bar) : spec };
-            var args = new TextBox { PlaceholderText = "Аргументы (необязательно)", Width = 180, Text = bar >= 0 ? spec.Substring(bar + 1) : "" };
-            var browse = new Button { Content = "Обзор…" };
-            var save = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-            var runPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isRun ? Visibility.Visible : Visibility.Collapsed };
-            runPanel.Children.Add(target);
-            runPanel.Children.Add(args);
-            runPanel.Children.Add(browse);
-            runPanel.Children.Add(save);
+            var target = new TextBox { PlaceholderText = "Программа, файл или ссылка", HorizontalAlignment = HorizontalAlignment.Stretch, Text = bar >= 0 ? spec.Substring(0, bar) : spec };
+            var args = new TextBox { PlaceholderText = "Аргументы (необязательно)", HorizontalAlignment = HorizontalAlignment.Stretch, Text = bar >= 0 ? spec.Substring(bar + 1) : "" };
+            var browse = new Button { Content = "Обзор…", MinWidth = 92 };
+            var save = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 108 };
+
+            var runRow1 = new Grid { ColumnSpacing = 8 };
+            runRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            runRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(target, 0); Grid.SetColumn(browse, 1);
+            runRow1.Children.Add(target); runRow1.Children.Add(browse);
+
+            var runRow2 = new Grid { ColumnSpacing = 8 };
+            runRow2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            runRow2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(args, 0); Grid.SetColumn(save, 1);
+            runRow2.Children.Add(args); runRow2.Children.Add(save);
+
+            var runPanel = new StackPanel { Spacing = 8, Margin = new Thickness(38, 4, 0, 2), Visibility = isRun ? Visibility.Visible : Visibility.Collapsed };
+            runPanel.Children.Add(runRow1);
+            runPanel.Children.Add(runRow2);
 
             browse.Click += (s, e) =>
             {
