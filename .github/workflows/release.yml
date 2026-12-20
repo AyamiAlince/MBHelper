@@ -46,13 +46,13 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "publish=$publish" >> $env:GITHUB_OUTPUT
 
-      - name: Build standard (bin)
+      - name: Build portable (bin-portable — default)
         shell: cmd
         run: build.cmd
 
-      - name: Build portable (bin-portable)
+      - name: Build slim (bin)
         shell: cmd
-        run: build.cmd portable
+        run: build.cmd slim
 
       - name: Package archives & SHA256 checksums
         shell: pwsh

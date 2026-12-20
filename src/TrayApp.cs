@@ -59,6 +59,7 @@ namespace MBHelper
             }
 
             BuildMenu();
+            Win11Menu.Attach(menu);
             tray.ContextMenuStrip = menu;
             tray.MouseUp += delegate (object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
             tray.Visible = true;

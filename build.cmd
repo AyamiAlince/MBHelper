@@ -1,17 +1,17 @@
 @echo off
 rem Builds MBHelper.
-rem   build.cmd            -> bin\           small: the window uses the installed .NET 10 and Windows App Runtime 2.6
-rem   build.cmd portable   -> bin-portable\  two exe files, nothing to install (.NET 10 + Windows App SDK packed into the window exe)
+rem   build.cmd            -> bin-portable\  two exe files, nothing to install (DEFAULT: self-contained portable)
+rem   build.cmd slim       -> bin\           small: the window uses the installed .NET 10 and Windows App Runtime 2.6
 rem
 rem   MBHelper.exe (tray core) is built with csc.exe that ships with Windows (.NET Framework 4.8).
 rem   settings\MBHelper.Settings.exe (WinUI 3 window) needs the .NET 10 SDK: winget install Microsoft.DotNet.SDK.10
 setlocal
 cd /d "%~dp0"
-set OUT=bin
-set PORTABLE=0
-if /i "%~1"=="portable" (
-  set OUT=bin-portable
-  set PORTABLE=1
+set OUT=bin-portable
+set PORTABLE=1
+if /i "%~1"=="slim" (
+  set OUT=bin
+  set PORTABLE=0
 )
 
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
