@@ -1,0 +1,16 @@
+﻿admin=True
+init=0
+baseline rpm=2040 temp=0
+level=4 ret=0
+before stress rpm=2040 temp=0
+after 8s stress(lv4) rpm=2040 temp=0
+  +1s rpm=2040 temp=0
+level=0 ret=0
+before stress(lv0) rpm=2040 temp=0
+after 8s stress(lv0) rpm=2040 temp=0
+  +1s rpm=2040 temp=0
+1A02 full=1 -> 01 00 00 00 00 00 00 00 00 00 00 00  rpm=2040
+1A02 full=0 -> 01 00 00 00 00 00 00 00 00 00 00 00  rpm=2040
+0D07 lv=4 -> 00 A0 00 00 00 00 00 00 00 00 00 00 
+rpm=2040 temp=0
+0D07 lv=0 -> 00 A0 00 00 00 00 00 00 00 00 00 00 

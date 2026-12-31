@@ -44,20 +44,30 @@ namespace MBHelper.Settings
             SizeAndCenter(1040, 760);
 
             cfg = Config.Load();
+            Loc.Current = Loc.Normalize(cfg.Get("Language"));
             biosOk = Bios.IsAvailable(out string err);
             if (!biosOk) Log.Write("settings: BIOS unavailable: " + err);
 
             BuildKeyRows();
             BuildSystemRows();
+            BuildToolRows();
             Nav.SelectedItem = NavHome;
 
             LoadAll();
             RefreshSystem();
+            LoadLang();
 
             timer = DispatcherQueue.CreateTimer();
             timer.Interval = TimeSpan.FromSeconds(3);
             timer.Tick += (s, e) => RefreshLive();
             timer.Start();
+
+            // keeps dynamically written strings in the selected language
+            var locTimer = DispatcherQueue.CreateTimer();
+            locTimer.Interval = TimeSpan.FromMilliseconds(600);
+            locTimer.Tick += (s, e) => { try { ApplyChars(); } catch { } };
+            locTimer.Start();
+            Closed += (s, e) => locTimer.Stop();
 
             // the tray core tells us when a hotkey changed the mode; a second launch asks us to come to the front
             stateEvent = Ipc.Create(Ipc.StateChanged);
@@ -66,7 +76,7 @@ namespace MBHelper.Settings
             Ipc.Listen(new[] { stateEvent, activateEvent, keyEvent }, i => DispatcherQueue.TryEnqueue(() =>
             {
                 if (i == 0) { cfg = Config.Load(); LoadAll(); }
-                else if (i == 1) BringToFront();
+                else if (i == 1) { BringToFront(); ApplyPendingPage(); }
                 else OnKeyPressed();
             }));
 
@@ -234,7 +244,7 @@ namespace MBHelper.Settings
                     display.Children.Add(KeycapPill(parts[i]));
                 }
             }
-            ShowHint("Нажмите сочетание клавиш…");
+            ShowHint("请按下组合键…");
 
             var body = new StackPanel { Spacing = 12, MinWidth = 340 };
             body.Children.Add(new Border
@@ -248,7 +258,7 @@ namespace MBHelper.Settings
             });
             body.Children.Add(new TextBlock
             {
-                Text = "Поддерживаются Ctrl, Alt, Shift, Win + буквы, цифры, F1–F24, стрелки, Space, Enter и т.д.",
+                Text = "支持 Ctrl、Alt、Shift、Win + 字母、数字、F1–F24、方向键、Space、Enter 等",
                 FontSize = 12, Opacity = 0.65, TextWrapping = TextWrapping.Wrap
             });
 
@@ -257,8 +267,8 @@ namespace MBHelper.Settings
                 XamlRoot = Content.XamlRoot,
                 Title = title,
                 Content = body,
-                PrimaryButtonText = "Сохранить",
-                CloseButtonText = "Отмена",
+                PrimaryButtonText = "保存",
+                CloseButtonText = "取消",
                 DefaultButton = ContentDialogButton.Primary,
                 IsPrimaryButtonEnabled = false
             };
@@ -295,7 +305,27 @@ namespace MBHelper.Settings
             PageNfc.Visibility = tag == "nfc" ? Visibility.Visible : Visibility.Collapsed;
             PageOsd.Visibility = tag == "osd" ? Visibility.Visible : Visibility.Collapsed;
             PageSystem.Visibility = tag == "system" ? Visibility.Visible : Visibility.Collapsed;
+            PageTools.Visibility = tag == "tools" ? Visibility.Visible : Visibility.Collapsed;
+            PageCleanup.Visibility = tag == "cleanup" ? Visibility.Visible : Visibility.Collapsed;
+            PageStartup.Visibility = tag == "startup" ? Visibility.Visible : Visibility.Collapsed;
+            PageApps.Visibility = tag == "apps" ? Visibility.Visible : Visibility.Collapsed;
+            PageSysInfo.Visibility = tag == "sysinfo" ? Visibility.Visible : Visibility.Collapsed;
+            PageDevice.Visibility = tag == "device" ? Visibility.Visible : Visibility.Collapsed;
+            PageHw.Visibility = tag == "hw" ? Visibility.Visible : Visibility.Collapsed;
+            PageAudio.Visibility = tag == "audio" ? Visibility.Visible : Visibility.Collapsed;
+            PageHonor.Visibility = tag == "honor" ? Visibility.Visible : Visibility.Collapsed;
             if (tag == "system") RefreshSystem();
+            else if (tag == "tools") RefreshTools();
+            else if (tag == "cleanup") RefreshCleanup();
+            else if (tag == "startup") RefreshStartup();
+            else if (tag == "apps") RefreshApps();
+            else if (tag == "sysinfo") RefreshSysInfo();
+            else if (tag == "device") RefreshDevice();
+            else if (tag == "hw") RefreshHw();
+            else if (tag == "audio") RefreshAudio();
+            else if (tag == "honor") RefreshHonor();
+            if (tag != "home" && tag != "keys" && tag != "nfc" && tag != "osd" && tag != "system")
+                Log.Write("settings: nav " + tag);
         }
 
         static Border Row(string glyph, string title, string desc, FrameworkElement control)
@@ -322,7 +352,7 @@ namespace MBHelper.Settings
 
         ToggleSwitch ConfigSwitch(string key)
         {
-            var t = new ToggleSwitch { Tag = key, OnContent = "Вкл.", OffContent = "Выкл.", MinWidth = 0 };
+            var t = new ToggleSwitch { Tag = key, OnContent = "开", OffContent = "关", MinWidth = 0 };
             t.Toggled += ConfigToggle_Toggled;
             return t;
         }
@@ -359,16 +389,16 @@ namespace MBHelper.Settings
                     if (loading || double.IsNaN(e.NewValue)) return;
                     SetCfg("VolumeStep", ((int)e.NewValue).ToString());
                 };
-                CommonKeyRows.Children.Add(Row("", "Шаг громкости, %", "Насколько меняется громкость за одно нажатие", step));
+                CommonKeyRows.Children.Add(Row("", "音量步进，%", "每次按键的音量调整幅度", step));
             }
-            CommonKeyRows.Children.Add(Row("", "Fn+P меняет режим Windows", "Вместе с режимом ноутбука переключать «Режим питания» Windows", ConfigSwitch("SyncPowerModeWithFnP")));
+            CommonKeyRows.Children.Add(Row("", "Fn+P 切换 Windows 电源模式", "随笔记本模式一起切换 Windows「电源模式」", ConfigSwitch("SyncPowerModeWithFnP")));
             CommonKeysHeader.Visibility = Visibility.Visible;
         }
 
         /// <summary>Keys the laptop handles itself: only "show a notification" on/off.</summary>
         Border IndicatorRow(KeyDef def)
         {
-            var t = new ToggleSwitch { OnContent = "Уведомление", OffContent = "Без уведомления", MinWidth = 0, IsOn = cfg.KeyAction(def.Id) != "none" };
+            var t = new ToggleSwitch { OnContent = "通知", OffContent = "不通知", MinWidth = 0, IsOn = cfg.KeyAction(def.Id) != "none" };
             t.Toggled += (s, e) => { if (!loading) SetCfg("Key." + def.Id, t.IsOn ? "" : "none"); };
             return Row(def.Glyph, def.Name, def.DefaultText, t);
         }
@@ -384,7 +414,7 @@ namespace MBHelper.Settings
             var combo = new ComboBox { MinWidth = 260 };
             foreach (var a in KeyInfo.Actions)
             {
-                var item = new ComboBoxItem { Tag = a[0], Content = a[0] == "default" ? "По умолчанию" : a[1] };
+                var item = new ComboBoxItem { Tag = a[0], Content = a[0] == "default" ? "默认" : a[1] };
                 combo.Items.Add(item);
                 if (a[0] == current || (isRun && a[0] == "run") || (isKey && a[0] == "key") || (isMacro && a[0] == "macro")) combo.SelectedItem = item;
             }
@@ -395,10 +425,10 @@ namespace MBHelper.Settings
             {
                 string a = cfg.KeyAction(def.Id);
                 desc.Text = a == "default" ? def.DefaultText
-                          : a == "none" ? "Ничего не делает"
-                          : a.StartsWith("run:", StringComparison.OrdinalIgnoreCase) ? "Запускает " + a.Substring(4).Replace("|", " ")
-                          : a.StartsWith("key:", StringComparison.OrdinalIgnoreCase) ? "Клавиши: " + a.Substring(4)
-                          : a.StartsWith("macro:", StringComparison.OrdinalIgnoreCase) ? "Макрос: " + a.Substring(6)
+                          : a == "none" ? "不执行任何操作"
+                          : a.StartsWith("run:", StringComparison.OrdinalIgnoreCase) ? "启动 " + a.Substring(4).Replace("|", " ")
+                          : a.StartsWith("key:", StringComparison.OrdinalIgnoreCase) ? "按键：" + a.Substring(4)
+                          : a.StartsWith("macro:", StringComparison.OrdinalIgnoreCase) ? "宏：" + a.Substring(6)
                           : Array.Find(KeyInfo.Actions, x => x[0] == a)?[1] ?? a;
             }
             UpdateDesc();
@@ -411,7 +441,7 @@ namespace MBHelper.Settings
                 keyPills.Children.Clear();
                 if (string.IsNullOrEmpty(combo))
                 {
-                    keyPills.Children.Add(new TextBlock { Text = "Не назначено", Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
+                    keyPills.Children.Add(new TextBlock { Text = "未分配", Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
                     return;
                 }
                 var parts = combo.Split('+');
@@ -423,8 +453,8 @@ namespace MBHelper.Settings
             }
             RenderKeyPills(currentCombo);
 
-            var recBtn = new Button { Content = "Записать клавиши…", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-            recBtn.Click += (s, e) => CaptureHotkeyDialog("Запись горячей клавиши", combo =>
+            var recBtn = new Button { Content = "录制按键…", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            recBtn.Click += (s, e) => CaptureHotkeyDialog("录制热键", combo =>
             {
                 currentCombo = combo;
                 RenderKeyPills(combo);
@@ -437,7 +467,7 @@ namespace MBHelper.Settings
             keyTop.Children.Add(keyPills);
 
             var presetRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            presetRow.Children.Add(new TextBlock { Text = "Быстро:", FontSize = 12, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
+            presetRow.Children.Add(new TextBlock { Text = "快速：", FontSize = 12, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0) });
             foreach (var preset in new[] { "Ctrl+Shift+Esc", "Win+V", "Win+D", "Alt+Tab", "Ctrl+W" })
             {
                 string p = preset;
@@ -479,15 +509,15 @@ namespace MBHelper.Settings
                 stepChips.Children.Clear();
                 if (macroSteps.Count == 0)
                 {
-                    stepChips.Children.Add(new TextBlock { Text = "Шагов пока нет — добавьте клавишу, паузу или текст", Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
+                    stepChips.Children.Add(new TextBlock { Text = "尚无步骤 — 请添加按键、暂停或文本", Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center });
                     return;
                 }
                 for (int i = 0; i < macroSteps.Count; i++)
                 {
                     int idx = i;
                     string sLabel = macroSteps[i];
-                    if (sLabel.StartsWith("wait:", StringComparison.OrdinalIgnoreCase)) sLabel = "⏱ " + sLabel.Substring(5) + " мс";
-                    else if (sLabel.StartsWith("delay:", StringComparison.OrdinalIgnoreCase)) sLabel = "⏱ " + sLabel.Substring(6) + " мс";
+                    if (sLabel.StartsWith("wait:", StringComparison.OrdinalIgnoreCase)) sLabel = "⏱ " + sLabel.Substring(5) + " ms";
+                    else if (sLabel.StartsWith("delay:", StringComparison.OrdinalIgnoreCase)) sLabel = "⏱ " + sLabel.Substring(6) + " ms";
                     else if (sLabel.StartsWith("type:", StringComparison.OrdinalIgnoreCase)) sLabel = "\"" + sLabel.Substring(5) + "\"";
 
                     var rm = new Button { Content = sLabel + "  ×", Padding = new Thickness(8, 3, 8, 3), FontSize = 12 };
@@ -497,17 +527,17 @@ namespace MBHelper.Settings
             }
             RenderMacroSteps();
 
-            var addKeyBtn = new Button { Content = "+ Клавиша", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-            addKeyBtn.Click += (s, e) => CaptureHotkeyDialog("Добавить клавишу в макрос", combo =>
+            var addKeyBtn = new Button { Content = "+ 按键", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            addKeyBtn.Click += (s, e) => CaptureHotkeyDialog("向宏添加按键", combo =>
             {
                 macroSteps.Add(combo);
                 RenderMacroSteps();
                 SaveMacro();
             });
-            var addWaitBtn = new Button { Content = "+ Пауза 150 мс" };
+            var addWaitBtn = new Button { Content = "+ 暂停 150 ms" };
             addWaitBtn.Click += (s, e) => { macroSteps.Add("wait:150"); RenderMacroSteps(); SaveMacro(); };
-            var txtIn = new TextBox { PlaceholderText = "Текст…", Width = 140 };
-            var addTxtBtn = new Button { Content = "+ Текст" };
+            var txtIn = new TextBox { PlaceholderText = "文本…", Width = 140 };
+            var addTxtBtn = new Button { Content = "+ 文本" };
             addTxtBtn.Click += (s, e) =>
             {
                 if (txtIn.Text.Length == 0) return;
@@ -516,7 +546,7 @@ namespace MBHelper.Settings
                 RenderMacroSteps();
                 SaveMacro();
             };
-            var clearMacroBtn = new Button { Content = "Очистить" };
+            var clearMacroBtn = new Button { Content = "清除" };
             clearMacroBtn.Click += (s, e) => { macroSteps.Clear(); RenderMacroSteps(); SaveMacro(); };
 
             var macroBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -533,10 +563,10 @@ namespace MBHelper.Settings
             // program / link editor, shown for "run" (responsive 2-row Grid so it never clips at min window width)
             string spec = isRun ? current.Substring(4) : "";
             int bar = spec.IndexOf('|');
-            var target = new TextBox { PlaceholderText = "Программа, файл или ссылка", HorizontalAlignment = HorizontalAlignment.Stretch, Text = bar >= 0 ? spec.Substring(0, bar) : spec };
-            var args = new TextBox { PlaceholderText = "Аргументы (необязательно)", HorizontalAlignment = HorizontalAlignment.Stretch, Text = bar >= 0 ? spec.Substring(bar + 1) : "" };
-            var browse = new Button { Content = "Обзор…", MinWidth = 92 };
-            var save = new Button { Content = "Сохранить", Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 108 };
+            var target = new TextBox { PlaceholderText = "程序、文件或链接", HorizontalAlignment = HorizontalAlignment.Stretch, Text = bar >= 0 ? spec.Substring(0, bar) : spec };
+            var args = new TextBox { PlaceholderText = "参数（可选）", HorizontalAlignment = HorizontalAlignment.Stretch, Text = bar >= 0 ? spec.Substring(bar + 1) : "" };
+            var browse = new Button { Content = "浏览…", MinWidth = 92 };
+            var save = new Button { Content = "保存", Style = (Style)Application.Current.Resources["AccentButtonStyle"], MinWidth = 108 };
 
             var runRow1 = new Grid { ColumnSpacing = 8 };
             runRow1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -647,10 +677,10 @@ namespace MBHelper.Settings
                 {
                     lStructSize = Marshal.SizeOf<OPENFILENAME>(),
                     hwndOwner = Hwnd,
-                    lpstrFilter = "Программы и ярлыки\0*.exe;*.lnk;*.bat;*.cmd;*.ps1\0Все файлы\0*.*\0\0",
+                    lpstrFilter = "程序和快捷方式\0*.exe;*.lnk;*.bat;*.cmd;*.ps1\0所有文件\0*.*\0\0",
                     lpstrFile = buf,
                     nMaxFile = max,
-                    lpstrTitle = "Что запускать по клавише",
+                    lpstrTitle = "按键执行什么",
                     lpstrInitialDir = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu) + @"\Programs",
                     Flags = OFN_NOCHANGEDIR | OFN_FILEMUSTEXIST | OFN_EXPLORER | OFN_NODEREFERENCELINKS,
                 };
@@ -661,16 +691,16 @@ namespace MBHelper.Settings
 
         void BuildSystemRows()
         {
-            autostartSwitch = new ToggleSwitch { OnContent = "Вкл.", OffContent = "Выкл.", MinWidth = 0 };
+            autostartSwitch = new ToggleSwitch { OnContent = "开", OffContent = "关", MinWidth = 0 };
             autostartSwitch.Toggled += Autostart_Toggled;
-            SystemRows.Children.Add(Row("", "Запускать при входе в Windows", "Задача планировщика с правами администратора, без запроса UAC", autostartSwitch));
+            SystemRows.Children.Add(Row("", "登录 Windows 时启动", "以管理员权限运行的计划任务，不弹 UAC", autostartSwitch));
             autostartStatus = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 8, 16, 8) };
             SystemRows.Children.Add(autostartStatus);
-            var repair = new Button { Content = "Восстановить автозапуск", Margin = new Thickness(16, 0, 16, 8) };
+            var repair = new Button { Content = "恢复开机启动", Margin = new Thickness(16, 0, 16, 8) };
             repair.Click += async (s, e) => { await ChangeAutostart(true); };
             SystemRows.Children.Add(repair);
-            SystemRows.Children.Add(Row("", "Восстанавливать настройки зарядки", "При запуске MBHelper заново записывать в BIOS лимит заряда и ускорение зарядки", ConfigSwitch("ReapplyChargeLimitOnStart")));
-            SystemRows.Children.Add(Row("", "Сброс порога перед снятием лимита", "Нужно некоторым моделям, если лимит не снимается с первого раза", ConfigSwitch("BatteryResetQuirk")));
+            SystemRows.Children.Add(Row("", "恢复充电设置", "启动 MBHelper 时重新把充电限制和快充写入 BIOS", ConfigSwitch("ReapplyChargeLimitOnStart")));
+            SystemRows.Children.Add(Row("", "取消限制前重置阈值", "某些型号首次取消限制失败时需要", ConfigSwitch("BatteryResetQuirk")));
         }
 
         // ------------------------------------------------------------------ state
@@ -702,7 +732,10 @@ namespace MBHelper.Settings
                 foreach (ComboBoxItem it in OsdPositionCombo.Items)
                     if ((string)it.Tag == pos || (pos == "" && (string)it.Tag == "bottom")) OsdPositionCombo.SelectedItem = it;
                 OsdSecondsSlider.Value = cfg.Num("OsdSeconds", 1.6);
-                OsdSecondsText.Text = OsdSecondsSlider.Value.ToString("0.0") + " с";
+                OsdSecondsText.Text = OsdSecondsSlider.Value.ToString("0.0") + " 秒";
+
+                string pending = cfg.Get("PendingPage");
+                if (!string.IsNullOrEmpty(pending)) ApplyPendingPage();
             }
             finally { loading = false; }
         }
@@ -723,10 +756,10 @@ namespace MBHelper.Settings
         void LoadCharge()
         {
             ChargeCombo.IsEnabled = biosOk;
-            if (!biosOk) { LimitText.Text = "Лимит заряда: недоступен"; return; }
+            if (!biosOk) { LimitText.Text = "充电限制：不可用"; return; }
             int a = -1, b = -1;
             bool ok = Safe(() => Bios.GetChargeThreshold(out a, out b), false);
-            if (!ok) { LimitText.Text = "Лимит заряда: не удалось прочитать"; return; }
+            if (!ok) { LimitText.Text = "充电限制：读取失败"; return; }
             bool off = b == 0 || b == 100;
             string key = off ? "0-100" : a + "-" + b;
             ComboBoxItem match = null;
@@ -747,7 +780,7 @@ namespace MBHelper.Settings
                 CustomEnd.Value = b;
             }
             loading = prev;
-            LimitText.Text = off ? "Лимит заряда: нет, заряжается до 100%" : $"Лимит заряда: до {b}%, дозаряд начинается ниже {a}%";
+            LimitText.Text = off ? "充电限制：无，充至 100%" : $"充电限制：充至 {b}%，低于 {a}% 开始补电";
         }
 
         void LoadTurbo()
@@ -759,8 +792,8 @@ namespace MBHelper.Settings
             TurboSwitch.IsOn = turbo == 1;
             loading = prev;
             TurboText.Text = turbo >= 0
-                ? "Заряжает быстрее от штатного адаптера HONOR. Та же команда BIOS, что в PC Manager."
-                : "Недоступно: BIOS не ответил на команду ускорения зарядки";
+                ? "使用原装 HONOR 适配器充电更快。与 PC Manager 相同的 BIOS 命令。"
+                : "不可用：BIOS 未响应快充命令";
         }
 
         /// <summary>The firmware's own performance mode (what Fn+P switches), read from the BIOS.</summary>
@@ -777,7 +810,7 @@ namespace MBHelper.Settings
             FnPCombo.Visibility = Visibility.Visible;
             FnPBadge.Visibility = Visibility.Collapsed;
             int level = Safe(() => Bios.GetPerfSupportLevel(), -1);
-            FnPHunterItem.Visibility = level >= 2 || mode == Bios.MODE_HUNTER ? Visibility.Visible : Visibility.Collapsed;
+            FnPHunterItem.Visibility = Visibility.Visible; // Hunter 始终列出
 
             bool prev = loading;
             loading = true;
@@ -788,8 +821,8 @@ namespace MBHelper.Settings
             FnPCombo.PlaceholderText = match == null ? Bios.LaptopModeName(mode) : "";
             loading = prev;
 
-            string sync = cfg.Bool("SyncPowerModeWithFnP") ? " Режим Windows переключается вместе с ним." : "";
-            FnPDesc.Text = "Переключается и кнопкой Fn+P. Производительность — только от сети." + sync;
+            string sync = cfg.Bool("SyncPowerModeWithFnP") ? " Windows 电源模式随之一起切换。" : "";
+            FnPDesc.Text = "也可用 Fn+P 切换。性能模式仅支持外接电源。" + sync;
         }
 
         /// <summary>
@@ -806,27 +839,27 @@ namespace MBHelper.Settings
 
             if (!known || state == "")
             {
-                FnPText.Text = "Неизвестно";
+                FnPText.Text = "未知";
                 FnPGlyph.Glyph = "";
                 FnPBadge.Background = (Microsoft.UI.Xaml.Media.Brush)res["SubtleFillColorSecondaryBrush"];
                 FnPText.Foreground = FnPGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)res["TextFillColorSecondaryBrush"];
-                FnPDesc.Text = "BIOS не ответил на запрос режима. Нажмите Fn+P, и здесь появится последнее состояние.";
+                FnPDesc.Text = "BIOS 未响应模式查询。按 Fn+P 后，这里会显示最近状态。";
                 return;
             }
 
-            FnPText.Text = state == "hunter" ? "Hunter" : on ? "Производительность" : "Обычный";
+            FnPText.Text = state == "hunter" ? "Hunter" : on ? "性能" : "普通";
             FnPGlyph.Glyph = on ? "" : "";
             FnPBadge.Background = (Microsoft.UI.Xaml.Media.Brush)res[on ? "AccentFillColorDefaultBrush" : "SubtleFillColorSecondaryBrush"];
             FnPText.Foreground = FnPGlyph.Foreground = (Microsoft.UI.Xaml.Media.Brush)res[on ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush"];
 
-            string at = when.Date == DateTime.Today ? "сегодня в " + when.ToString("HH:mm")
-                      : when.Date == DateTime.Today.AddDays(-1) ? "вчера в " + when.ToString("HH:mm")
-                      : when.ToString("d MMMM в HH:mm", new System.Globalization.CultureInfo("ru-RU"));
+            string at = when.Date == DateTime.Today ? "今天 " + when.ToString("HH:mm")
+                      : when.Date == DateTime.Today.AddDays(-1) ? "昨天 " + when.ToString("HH:mm")
+                      : when.ToString("M月d日 HH:mm", new System.Globalization.CultureInfo("zh-CN"));
             DateTime bootTime = DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
-            string sync = cfg.Bool("SyncPowerModeWithFnP") ? " Режим Windows переключается вместе с ним." : "";
+            string sync = cfg.Bool("SyncPowerModeWithFnP") ? " Windows 电源模式随之一起切换。" : "";
             FnPDesc.Text = when < bootTime
-                ? "Переключён кнопкой Fn+P " + at + ", до перезагрузки: после неё ноутбук мог вернуться в обычный режим."
-                : "Переключается кнопкой Fn+P, последнее нажатие " + at + "." + sync;
+                ? "已由 Fn+P 切换 " + at + "，重启前有效：重启后笔记本可能恢复普通模式。"
+                : "由 Fn+P 切换，上次按下时间：" + at + "." + sync;
         }
 
         void RefreshLive()
@@ -835,8 +868,8 @@ namespace MBHelper.Settings
             BatteryPercent.Text = pct >= 0 ? pct + "%" : "—";
             BatteryBar.Value = Math.Max(0, pct);
             double watts = Battery.PowerWatts();
-            string power = double.IsNaN(watts) || Math.Abs(watts) < 0.05 ? "" : " · " + Math.Abs(watts).ToString("0.0") + " Вт";
-            BatteryState.Text = (charging ? "Заряжается" : ac ? "Подключено к сети" : "От батареи") + power;
+            string power = double.IsNaN(watts) || Math.Abs(watts) < 0.05 ? "" : " · " + Math.Abs(watts).ToString("0.0") + " W";
+            BatteryState.Text = (charging ? "充电中" : ac ? "已接通电源" : "使用电池") + power;
             int level = Math.Max(0, Math.Min(10, (int)Math.Round(Math.Max(0, pct) / 10.0)));
             BatteryGlyph.Glyph = ((char)((charging ? 0xEBAB : 0xEBA0) + level)).ToString();
 
@@ -871,9 +904,9 @@ namespace MBHelper.Settings
                     any |= ShowSensor(SensorCpu, SensorCpuValue, Celsius(cpu));
                     any |= ShowSensor(SensorGpu, SensorGpuValue, Celsius(gpu));
                     any |= ShowSensor(SensorBattery, SensorBatteryValue, Celsius(bat));
-                    any |= ShowSensor(SensorFan1, SensorFan1Value, fan1 < 0 ? null : fan1 == 0 ? "стоит" : fan1 + " об/мин");
-                    any |= ShowSensor(SensorFan2, SensorFan2Value, fan2 < 0 ? null : fan2 == 0 ? "стоит" : fan2 + " об/мин");
-                    SensorFan1Label.Text = fan2 < 0 ? "Вентилятор" : "Вентилятор 1";
+                    any |= ShowSensor(SensorFan1, SensorFan1Value, fan1 < 0 ? null : fan1 == 0 ? "静止" : fan1 + " rpm");
+                    any |= ShowSensor(SensorFan2, SensorFan2Value, fan2 < 0 ? null : fan2 == 0 ? "静止" : fan2 + " rpm");
+                    SensorFan1Label.Text = fan2 < 0 ? "风扇" : "风扇 1";
                     SensorsCard.Visibility = SensorsHeader.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
                 });
             });
@@ -898,8 +931,8 @@ namespace MBHelper.Settings
             LidSwitch.IsOn = lid == 1;
             loading = prev;
             LidText.Text = lid >= 0
-                ? "Выключенный ноутбук включится сам, как только его откроют. Настройка хранится в BIOS."
-                : "Недоступно: BIOS не ответил на эту команду";
+                ? "关机的笔记本在开盖时会自动开机。该设置保存在 BIOS 中。"
+                : "不可用：BIOS 未响应此命令";
         }
 
         void LoadKbdBl()
@@ -913,8 +946,35 @@ namespace MBHelper.Settings
             foreach (ComboBoxItem it in KbdBlCombo.Items)
                 if ((string)it.Tag == mode.ToString()) match = it;
             KbdBlCombo.SelectedItem = match;
-            KbdBlCombo.PlaceholderText = match == null ? "Режим " + mode : "";
+            KbdBlCombo.PlaceholderText = match == null ? "模式 " + mode : "";
             loading = prev;
+            LoadKbdBlTimeout();
+        }
+
+        void LoadKbdBlTimeout()
+        {
+            int sec = biosOk ? Safe(() => Bios.GetKeyboardBacklightTimeout(), -1) : -1;
+            KbdBlTimeoutRow.Visibility = sec >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (sec < 0) return;
+            bool prev = loading;
+            loading = true;
+            ComboBoxItem match = null;
+            foreach (ComboBoxItem it in KbdTimeoutCombo.Items)
+                if ((string)it.Tag == sec.ToString()) match = it;
+            KbdTimeoutCombo.SelectedItem = match;
+            KbdTimeoutCombo.PlaceholderText = match == null ? sec + " 秒" : "";
+            loading = prev;
+        }
+
+        void KbdTimeoutCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loading || KbdTimeoutCombo.SelectedItem is not ComboBoxItem it) return;
+            int sec = int.Parse((string)it.Tag);
+            bool ok = Safe(() => Bios.SetKeyboardBacklightTimeout(sec), false);
+            Log.Write("settings: kbd backlight timeout {0}: {1}", sec, ok ? "ok" : "failed");
+            if (!ok) KbdBlTimeoutText.Text = "背光超时：读取失败";
+            else KbdBlTimeoutText.Text = "";
+            LoadKbdBlTimeout();
         }
 
         void LoadOsRecovery()
@@ -954,7 +1014,7 @@ namespace MBHelper.Settings
             var running = new System.Collections.Generic.List<string>();
             foreach (var n in honor) if (Process.GetProcessesByName(n).Length > 0) running.Add(n + ".exe");
             PcManagerBar.IsOpen = running.Count > 0;
-            PcManagerBar.Message = "Клавиши будут обрабатываться дважды. Запущено: " + string.Join(", ", running) + ".";
+            PcManagerBar.Message = "按键会被处理两次。正在运行：" + string.Join(", ", running) + ".";
 
             string model = "", bios = "";
             try
@@ -966,7 +1026,7 @@ namespace MBHelper.Settings
             }
             catch { }
             TitleModel.Text = model;
-            AboutText.Text = $"{model} · BIOS {bios} · BIOS-интерфейс: {(biosOk ? "доступен" : "недоступен")} · настройки: {Config.Dir}";
+            AboutText.Text = $"{model} · BIOS {bios} · BIOS 接口：{(biosOk ? "可用" : "不可用")} · 设置目录：{Config.Dir}";
         }
 
         static T Safe<T>(Func<T> f, T fallback)
@@ -1007,7 +1067,7 @@ namespace MBHelper.Settings
             int a = (int)CustomStart.Value, b = (int)CustomEnd.Value;
             if (double.IsNaN(CustomStart.Value) || double.IsNaN(CustomEnd.Value) || a >= b || b > 100 || a < 0)
             {
-                LimitText.Text = "Начало дозаряда должно быть меньше верхней границы";
+                LimitText.Text = "开始充电阈值必须低于上限";
                 return;
             }
             ApplyCharge(a, b);
@@ -1019,7 +1079,7 @@ namespace MBHelper.Settings
             Log.Write("settings: charge limit {0}-{1}: {2}", a, b, ok ? "ok" : "failed");
             if (ok) SetCfg("ChargeLimit", a == 0 && b == 100 ? "" : a + "-" + b);
             LoadCharge();
-            if (!ok) LimitText.Text = "BIOS отклонил лимит заряда";
+            if (!ok) LimitText.Text = "BIOS 拒绝了充电限制";
         }
 
         void FnPCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1030,7 +1090,7 @@ namespace MBHelper.Settings
             if (mode != Bios.MODE_NORMAL && !ac)
             {
                 LoadFnP();
-                FnPDesc.Text = "Режим «" + Bios.LaptopModeName(mode) + "» работает только от сети. Подключите зарядное устройство.";
+                FnPDesc.Text = "「" + Bios.LaptopModeName(mode) + "」模式仅支持外接电源。请连接电源适配器。";
                 return;
             }
             bool ok = Safe(() => Bios.SetLaptopMode(mode), false);
@@ -1047,7 +1107,7 @@ namespace MBHelper.Settings
                 RefreshLive();
             }
             LoadFnP();
-            if (!ok) FnPDesc.Text = "BIOS отклонил режим «" + Bios.LaptopModeName(mode) + "»";
+            if (!ok) FnPDesc.Text = "BIOS 拒绝了模式「" + Bios.LaptopModeName(mode) + "」";
         }
 
         void Lid_Toggled(object sender, RoutedEventArgs e)
@@ -1057,7 +1117,7 @@ namespace MBHelper.Settings
             bool ok = Safe(() => Bios.SetLidPowerOn(on), false);
             Log.Write("settings: lid power-on {0}: {1}", on ? "on" : "off", ok ? "ok" : "failed");
             LoadLid();
-            if (!ok) LidText.Text = "BIOS отклонил настройку";
+            if (!ok) LidText.Text = "BIOS 拒绝了设置";
         }
 
         void Turbo_Toggled(object sender, RoutedEventArgs e)
@@ -1068,7 +1128,7 @@ namespace MBHelper.Settings
             Log.Write("settings: charge turbo {0}: {1}", on ? "on" : "off", ok ? "ok" : "failed");
             if (ok) SetCfg("ChargeTurbo", on ? "on" : "off");
             LoadTurbo();
-            if (!ok) TurboText.Text = "BIOS отклонил команду ускорения зарядки";
+            if (!ok) TurboText.Text = "BIOS 拒绝了快充命令";
         }
 
         void FnLock_Toggled(object sender, RoutedEventArgs e)
@@ -1089,9 +1149,46 @@ namespace MBHelper.Settings
             int mode = int.Parse((string)it.Tag);
             bool ok = Safe(() => Bios.SetKeyboardBacklightMode(mode), false);
             Log.Write("settings: kbd backlight {0}: {1}", mode, ok ? "ok" : "failed");
-            if (!ok) KbdBlText.Text = "BIOS отклонил команду подсветки клавиатуры";
-            else KbdBlText.Text = "Управление режимом подсветки напрямую через BIOS";
+            if (!ok) KbdBlText.Text = "BIOS 拒绝了键盘背光命令";
+            else KbdBlText.Text = "直接通过 BIOS 控制背光模式";
             LoadKbdBl();
+        }
+
+        void LoadLang()
+        {
+            string lang = Loc.Normalize(cfg.Get("Language"));
+            Loc.Current = lang;
+            bool prev = loading;
+            loading = true;
+            ComboBoxItem match = null;
+            foreach (ComboBoxItem it in LangCombo.Items)
+                if ((string)it.Tag == lang) match = it;
+            LangCombo.SelectedItem = match;
+            loading = prev;
+            ApplyChars();
+        }
+
+        /// <summary>Translates every string in the window, including the navigation items that have not been realised in the visual tree.</summary>
+        void ApplyChars()
+        {
+            try { Loc.ApplyTree(Content as DependencyObject); } catch { }
+            try
+            {
+                foreach (var it in Nav.MenuItems)
+                    if (it is DependencyObject d) Loc.ApplyTree(d);
+                foreach (var it in Nav.FooterMenuItems)
+                    if (it is DependencyObject d) Loc.ApplyTree(d);
+            }
+            catch { }
+        }
+
+        void LangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loading || LangCombo.SelectedItem is not ComboBoxItem it) return;
+            string lang = Loc.Normalize((string)it.Tag);
+            SetCfg("Language", lang);
+            Loc.Current = lang;
+            ApplyChars();
         }
 
         void EyeCareCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1108,7 +1205,7 @@ namespace MBHelper.Settings
             bool ok = Safe(() => Bios.SetOsAutoRecovery(on), false);
             Log.Write("settings: os auto recovery {0}: {1}", on ? "on" : "off", ok ? "ok" : "failed");
             LoadOsRecovery();
-            if (!ok) OsRecoveryText.Text = "BIOS отклонил настройку";
+            if (!ok) OsRecoveryText.Text = "BIOS 拒绝了设置";
         }
 
         string lastNfcUid = "";
@@ -1118,19 +1215,19 @@ namespace MBHelper.Settings
             NfcProbeBtn.IsEnabled = false;
             NfcSpinner.IsActive = true;
             NfcSpinner.Visibility = Visibility.Visible;
-            NfcStatusText.Text = "Опрос ACPI\\NTAG0001 и \\\\.\\SPBNFCDRIVER…";
+            NfcStatusText.Text = "正在轮询 ACPI\\NTAG0001 和 \\\\.\\SPBNFCDRIVER…";
             NfcErrorText.Visibility = Visibility.Collapsed;
             NfcNoteText.Visibility = Visibility.Collapsed;
 
-            NfcProbeResult res = await System.Threading.Tasks.Task.Run(() => Safe(() => NfcTag.Probe(), new NfcProbeResult { Error = "Исключение при опросе NFC" }));
+            NfcProbeResult res = await System.Threading.Tasks.Task.Run(() => Safe(() => NfcTag.Probe(), new NfcProbeResult { Error = "NFC 轮询异常" }));
 
             NfcSpinner.IsActive = false;
             NfcSpinner.Visibility = Visibility.Collapsed;
             NfcProbeBtn.IsEnabled = true;
 
-            NfcStatusText.Text = $"Оборудование: {(res.HardwarePresent ? "найдено" : "не найдено")} · " +
-                                 $"Драйвер: {(res.DeviceOpened ? "открыт" : "не открыт")} · " +
-                                 $"I2C цель: {(res.TargetOpened ? "подключена" : "нет")}";
+            NfcStatusText.Text = $"硬件：{(res.HardwarePresent ? "已找到" : "未找到")} · " +
+                                 $"驱动：{(res.DeviceOpened ? "已打开" : "未打开")} · " +
+                                 $"I2C 目标：{(res.TargetOpened ? "已连接" : "否")}";
 
             lastNfcUid = res.UidHex ?? "";
             NfcCopyUidBtn.IsEnabled = lastNfcUid.Length > 0;
@@ -1141,7 +1238,7 @@ namespace MBHelper.Settings
             NfcNdefText.Text = !string.IsNullOrEmpty(res.NdefSummary) ? "NDEF: " + res.NdefSummary : "";
 
             NfcErrorText.Visibility = !string.IsNullOrEmpty(res.Error) ? Visibility.Visible : Visibility.Collapsed;
-            NfcErrorText.Text = !string.IsNullOrEmpty(res.Error) ? "Ошибка: " + res.Error : "";
+            NfcErrorText.Text = !string.IsNullOrEmpty(res.Error) ? "错误：" + res.Error : "";
 
             NfcNoteText.Visibility = !string.IsNullOrEmpty(res.Note) ? Visibility.Visible : Visibility.Collapsed;
             NfcNoteText.Text = res.Note ?? "";
@@ -1173,7 +1270,7 @@ namespace MBHelper.Settings
         void OsdSeconds_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
         {
             if (OsdSecondsText == null) return;
-            OsdSecondsText.Text = e.NewValue.ToString("0.0") + " с";
+            OsdSecondsText.Text = e.NewValue.ToString("0.0") + " 秒";
             if (loading) return;
             SetCfg("OsdSeconds", e.NewValue.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
         }
@@ -1197,13 +1294,13 @@ namespace MBHelper.Settings
                     enabled ? "--install-autostart" : "--remove-autostart") { UseShellExecute = true });
                 await process.WaitForExitAsync();
                 RefreshSystem();
-                if (process.ExitCode != 0) autostartStatus.Text = "Не удалось изменить автозапуск. Подробности: " + Log.FilePath;
+                if (process.ExitCode != 0) autostartStatus.Text = "修改开机启动失败。详情：" + Log.FilePath;
             }
             catch (Exception ex)
             {
                 Log.Write("settings: autostart: " + ex);
                 RefreshSystem();
-                autostartStatus.Text = "Ошибка автозапуска: " + ex.Message;
+                autostartStatus.Text = "开机启动错误：" + ex.Message;
             }
             finally { changingAutostart = false; autostartSwitch.IsEnabled = true; }
         }

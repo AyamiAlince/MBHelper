@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Security;
@@ -38,7 +38,7 @@ namespace MBHelper
                 if (!p.WaitForExit(15000))
                 {
                     p.Kill();
-                    throw new TimeoutException("Планировщик не ответил за 15 секунд.");
+                    throw new TimeoutException("计划任务服务 15 秒内未响应。");
                 }
                 output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
                 return p.ExitCode;
@@ -58,20 +58,20 @@ namespace MBHelper
             {
                 string output;
                 if (Schtasks("/Query /TN \"" + TaskName + "\" /XML", out output) != 0)
-                    return "Автозапуск не настроен.";
+                    return "未设置开机启动。";
                 var doc = new XmlDocument();
                 doc.LoadXml(output);
                 var ns = new XmlNamespaceManager(doc.NameTable);
                 ns.AddNamespace("t", "http://schemas.microsoft.com/windows/2004/02/mit/task");
                 string command = doc.SelectSingleNode("//t:Exec/t:Command", ns).InnerText;
-                if (!File.Exists(command)) return "Автозапуск сломан: файл не найден — " + command;
+                if (!File.Exists(command)) return "开机启动已损坏：文件不存在 — " + command;
                 if (!string.Equals(Path.GetFullPath(command), Path.GetFullPath(coreExe), StringComparison.OrdinalIgnoreCase))
-                    return "Автозапуск указывает на другую копию: " + command;
+                    return "开机启动指向另一份副本：" + command;
                 foreach (XmlNode node in doc.SelectNodes("//t:Enabled", ns))
-                    if (node.InnerText == "false") return "Задача или триггер отключены. Нажмите «Восстановить автозапуск».";
-                return "Автозапуск настроен: " + command + LastRunStatus();
+                    if (node.InnerText == "false") return "计划任务或触发器已禁用。请点击「恢复开机启动」。";
+                return "已设置开机启动：" + command + LastRunStatus();
             }
-            catch (Exception ex) { return "Не удалось проверить автозапуск: " + ex.Message; }
+            catch (Exception ex) { return "检查开机启动失败：" + ex.Message; }
         }
 
         static string LastRunStatus()
@@ -84,11 +84,11 @@ namespace MBHelper
                 folder = service.GetType().InvokeMember("GetFolder", BindingFlags.InvokeMethod, null, service, new object[] { "\\" });
                 task = folder.GetType().InvokeMember("GetTask", BindingFlags.InvokeMethod, null, folder, new object[] { TaskName });
                 int result = Convert.ToInt32(task.GetType().InvokeMember("LastTaskResult", BindingFlags.GetProperty, null, task, null));
-                if (result == 0x41301) return " · Программа работает.";
-                if (result == 0x41303) return " · Задача ещё не запускалась.";
-                return " · Последний результат: 0x" + unchecked((uint)result).ToString("X8");
+                if (result == 0x41301) return " · 程序正在运行。";
+                if (result == 0x41303) return " · 计划任务尚未运行。";
+                return " · 上次结果：0x" + unchecked((uint)result).ToString("X8");
             }
-            catch { return " · Последний результат недоступен."; }
+            catch { return " · 上次运行结果不可用。"; }
             finally
             {
                 if (task != null) Marshal.ReleaseComObject(task);
@@ -110,7 +110,7 @@ namespace MBHelper
             string xml =
 "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
-"  <RegistrationInfo><Description>MBHelper: OSD, режимы питания и лимит заряда</Description></RegistrationInfo>\r\n" +
+"  <RegistrationInfo><Description>MBHelper：OSD、电源模式与充电限制</Description></RegistrationInfo>\r\n" +
 "  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + SecurityElement.Escape(user) + "</UserId><Delay>PT3S</Delay></LogonTrigger></Triggers>\r\n" +
 "  <Principals><Principal id=\"Author\"><UserId>" + SecurityElement.Escape(user) + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
 "  <Settings>\r\n" +

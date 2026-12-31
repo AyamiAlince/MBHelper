@@ -90,7 +90,7 @@ namespace MBHelper
             UpdateStatus();
 
             if (!Autostart.IsElevated())
-                tray.ShowBalloonTip(5000, "MBHelper", "Запущено без прав администратора: клавиши Fn и функции BIOS недоступны.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(5000, "MBHelper", "未以管理员权限运行：Fn 按键和 BIOS 功能不可用。", ToolTipIcon.Warning);
             if (openWindow) OpenSettings();
         }
 
@@ -139,8 +139,14 @@ namespace MBHelper
             }
         }
 
-        void OpenSettings()
+        void OpenSettings() { OpenSettings(null); }
+
+        void OpenSettings(string page)
         {
+            if (!string.IsNullOrEmpty(page))
+            {
+                try { Config.Load().Set("PendingPage", page); } catch (Exception ex) { Log.Write("pending page failed: " + ex.Message); }
+            }
             string exe = ResolveSettingsExe();
             if (string.IsNullOrEmpty(exe) || !System.IO.File.Exists(exe)) { ShowMenuAtCursor(); return; }
             try
@@ -156,9 +162,81 @@ namespace MBHelper
         {
             cfg = Config.Load();
             osd.Configure(cfg.Num("OsdSeconds", 1.6), cfg.Get("OsdPosition"));
-            EyeCare.Apply(cfg.Get("EyeCareMode"));
+            EyeCare.ApplyConfigured(cfg);
+            ApplyOptionalTools();
             UpdateStatus();
             Log.Write("settings reloaded");
+        }
+
+        /// <summary>Float speed widget and popup guard: both are driven by settings.ini and applied here on the tray UI thread.</summary>
+        void ApplyOptionalTools()
+        {
+            try
+            {
+                if (cfg.Bool("FloatNet"))
+                {
+                    FloatWindow f = FloatWindow.Current;
+                    if (f == null) f = FloatWindow.Instance;
+                    if (f != null) f.ShowWidget();
+                }
+                else
+                {
+                    FloatWindow f = FloatWindow.Current;
+                    if (f != null) f.CloseWidget();
+                }
+            }
+            catch (Exception ex) { Log.Write("float net apply: " + ex.Message); }
+            try
+            {
+                if (cfg.Bool("PopupGuard"))
+                {
+                    if (!PopupGuard.Running) PopupGuard.Start();
+                }
+                else if (PopupGuard.Running)
+                {
+                    PopupGuard.Stop();
+                }
+            }
+            catch (Exception ex) { Log.Write("popup guard apply: " + ex.Message); }
+            try
+            {
+                string ab = cfg.Get("AutoBrightness").ToLowerInvariant();
+                if (ab == "on" || ab == "off")
+                {
+                    bool want = ab == "on";
+                    int cur = AutoBrightness.Get();
+                    if (cur >= 0 && (cur == 1) != want) AutoBrightness.Set(want);
+                }
+            }
+            catch (Exception ex) { Log.Write("auto brightness apply: " + ex.Message); }
+            try
+            {
+                string hdr = cfg.Get("HdrOnStart").ToLowerInvariant();
+                if (hdr == "on" || hdr == "off")
+                {
+                    bool want = hdr == "on";
+                    if (Display.HdrEnabled() != (want ? 1 : 0))
+                    {
+                        string herr = null;
+                        Display.SetHdr(want, out herr);
+                    }
+                }
+            }
+            catch (Exception ex) { Log.Write("hdr apply: " + ex.Message); }
+            try
+            {
+                if (cfg.Bool("FanCurveEnabled"))
+                {
+                    string ferr = null;
+                    if (!FanControl.IsRunning() && !FanControl.Start(out ferr))
+                    {
+                        Log.Write("fan curve not started: " + (ferr ?? ""));
+                        cfg.Set("FanCurveEnabled", "false");
+                    }
+                }
+                else if (FanControl.IsRunning()) FanControl.Stop();
+            }
+            catch (Exception ex) { Log.Write("fan curve apply: " + ex.Message); }
         }
 
         void OsdDemo()
@@ -167,7 +245,7 @@ namespace MBHelper
             var items = new[]
             {
                 new OsdItem { Icon = Glyph.Volume2, Level = 60 },
-                new OsdItem { Icon = Glyph.Mic, Text = "Микрофон выключен", Crossed = true },
+                new OsdItem { Icon = Glyph.Mic, Text = "麦克风已关闭", Crossed = true },
                 new OsdItem { Icon = m == PerfMode.Performance ? Glyph.Lightning : m == PerfMode.Eco ? Glyph.Leaf : Glyph.Gauge, Text = PowerMode.Name(m),
                               Accent = m == PerfMode.Performance ? Orange : m == PerfMode.Eco ? Green : Color.Empty },
             };
@@ -238,7 +316,8 @@ namespace MBHelper
                 }
             }
             SyncMicLed();
-            EyeCare.Apply(cfg.Get("EyeCareMode"));
+            EyeCare.ApplyConfigured(cfg);
+            ApplyOptionalTools();
         }
 
         static bool ParseRange(string s, out int a, out int b)
@@ -326,7 +405,7 @@ namespace MBHelper
                         string target = bar >= 0 ? spec.Substring(0, bar) : spec;
                         string args = bar >= 0 ? spec.Substring(bar + 1) : "";
                         if (!Launcher.Run(target, args))
-                            Show(Glyph.Warning, "Не удалось запустить " + System.IO.Path.GetFileName(target.Trim('"')), false, -1, Red);
+                            Show(Glyph.Warning, "启动失败 " + System.IO.Path.GetFileName(target.Trim('"')), false, -1, Red);
                     }
                     else Log.Write("unknown action '{0}' for key {1}", act, id);
                     break;
@@ -378,8 +457,8 @@ namespace MBHelper
                         bool mute = !Audio.AreMicsMuted();
                         int n = Audio.SetMicsMuted(mute);
                         if (biosOk) Safe(delegate { return Bios.SetMicLed(mute); }, false);
-                        if (n == 0) Show(Glyph.Mic, "Микрофон не найден", true);
-                        else Show(Glyph.Mic, mute ? "Микрофон выключен" : "Микрофон включён", mute);
+                        if (n == 0) Show(Glyph.Mic, "未找到麦克风", true);
+                        else Show(Glyph.Mic, mute ? "麦克风已关闭" : "麦克风已开启", mute);
                     }
                     break;
 
@@ -394,9 +473,9 @@ namespace MBHelper
                         else st = Camera.Toggle();
                         ui.Post(delegate
                         {
-                            if (st == 1) Show(Glyph.Camera, "Камера включена");
-                            else if (st == 0) Show(Glyph.Camera, "Камера выключена", true);
-                            else Show(Glyph.Camera, honorHandles ? "Камера выключена" : "Камера обесточена, Windows её не видит", true);
+                            if (st == 1) Show(Glyph.Camera, "摄像头已开启");
+                            else if (st == 0) Show(Glyph.Camera, "摄像头已关闭", true);
+                            else Show(Glyph.Camera, honorHandles ? "摄像头已关闭" : "摄像头已断电，Windows 无法识别", true);
                         }, null);
                     });
                     break;
@@ -404,11 +483,11 @@ namespace MBHelper
                 case KEY_WIFI:
                     {
                         int st = WifiRadio.GetState();
-                        if (st < 0) { Show(Glyph.Wifi, "Wi-Fi адаптер не найден", true); break; }
+                        if (st < 0) { Show(Glyph.Wifi, "未找到 Wi-Fi 适配器", true); break; }
                         bool on = st == 0;
                         bool ok = WifiRadio.SetState(on);
-                        if (!ok) Show(Glyph.Wifi, "Не удалось переключить Wi-Fi", true, -1, Red);
-                        else Show(Glyph.Wifi, on ? "Wi-Fi включён" : "Wi-Fi выключен", !on);
+                        if (!ok) Show(Glyph.Wifi, "切换 Wi-Fi 失败", true, -1, Red);
+                        else Show(Glyph.Wifi, on ? "Wi-Fi 已开启" : "Wi-Fi 已关闭", !on);
                     }
                     break;
 
@@ -416,57 +495,57 @@ namespace MBHelper
                     OpenSettings();
                     break;
 
-                case KEY_WIN_ON: Show(Glyph.Windows, "Клавиша Windows включена"); break;
-                case KEY_WIN_OFF: Show(Glyph.Windows, "Клавиша Windows заблокирована", true); break;
+                case KEY_WIN_ON: Show(Glyph.Windows, "Windows 键已启用"); break;
+                case KEY_WIN_OFF: Show(Glyph.Windows, "Windows 键已锁定", true); break;
 
                 case KEY_SCREENSHOT:
                     Launcher.Run("ms-screenclip:", "");
                     break;
 
-                case KEY_TOUCHPAD_ON: Show(Glyph.Touchpad, "Тачпад включён"); break;
-                case KEY_TOUCHPAD_OFF: Show(Glyph.Touchpad, "Тачпад выключен", true); break;
+                case KEY_TOUCHPAD_ON: Show(Glyph.Touchpad, "触控板已开启"); break;
+                case KEY_TOUCHPAD_OFF: Show(Glyph.Touchpad, "触控板已关闭", true); break;
 
-                case EVT_TBT_ERROR: Show(Glyph.Warning, "USB4/Thunderbolt: устройство работает с ограничениями", false, -1, Orange); break;
-                case EVT_TBT_HIGH_POWER: Show(Glyph.Warning, "USB4/Thunderbolt: устройство потребляет слишком много", false, -1, Orange); break;
-                case EVT_PD_ERROR: Show(Glyph.Warning, "USB-C: ошибка согласования питания (PD)", false, -1, Orange); break;
-                case EVT_VIDEO_OUT_ERROR: Show(Glyph.Warning, "USB-C: этот порт не поддерживает видеовыход", false, -1, Orange); break;
-                case EVT_BAD_CHARGER: Show(Glyph.Charging, "Нестандартное зарядное устройство — зарядка может быть медленной", false, -1, Orange); break;
+                case EVT_TBT_ERROR: Show(Glyph.Warning, "USB4/Thunderbolt：设备受限运行", false, -1, Orange); break;
+                case EVT_TBT_HIGH_POWER: Show(Glyph.Warning, "USB4/Thunderbolt：设备功耗过大", false, -1, Orange); break;
+                case EVT_PD_ERROR: Show(Glyph.Warning, "USB-C：电源协商 (PD) 错误", false, -1, Orange); break;
+                case EVT_VIDEO_OUT_ERROR: Show(Glyph.Warning, "USB-C：此端口不支持视频输出", false, -1, Orange); break;
+                case EVT_BAD_CHARGER: Show(Glyph.Charging, "非标准电源适配器 — 充电可能较慢", false, -1, Orange); break;
 
-                case EVT_PERF_ON: if (!IsEchoOfOwnModeChange(code)) OnFnPerf("on", PerfMode.Performance, "Режим производительности включён"); break;
-                case EVT_PERF_HUNTER: if (!IsEchoOfOwnModeChange(code)) OnFnPerf("hunter", PerfMode.Performance, "Режим Hunter (максимальная производительность)"); break;
-                case EVT_PERF_OFF: if (!IsEchoOfOwnModeChange(code)) OnFnPerf("off", PerfMode.Balanced, "Режим производительности выключен"); break;
-                case EVT_PERF_FAIL_CHARGER: Show(Glyph.Lightning, "Режим производительности недоступен: нужен штатный адаптер питания", true, -1, Orange); break;
-                case EVT_PERF_FAIL: Show(Glyph.Lightning, "Не удалось переключить режим производительности", true, -1, Red); break;
+                case EVT_PERF_ON: if (!IsEchoOfOwnModeChange(code)) OnFnPerf("on", PerfMode.Performance, "性能模式已开启"); break;
+                case EVT_PERF_HUNTER: if (!IsEchoOfOwnModeChange(code)) OnFnPerf("hunter", PerfMode.Performance, "Hunter 模式（最大性能）"); break;
+                case EVT_PERF_OFF: if (!IsEchoOfOwnModeChange(code)) OnFnPerf("off", PerfMode.Balanced, "性能模式已关闭"); break;
+                case EVT_PERF_FAIL_CHARGER: Show(Glyph.Lightning, "性能模式不可用：需要原装电源适配器", true, -1, Orange); break;
+                case EVT_PERF_FAIL: Show(Glyph.Lightning, "切换性能模式失败", true, -1, Red); break;
 
                 case KEY_REFRESH_RATE:
                     {
                         int before;
                         int hz = RefreshRate.Toggle(out before);
-                        Show(Glyph.Monitor, hz > 0 ? "Частота обновления " + hz + " Гц" : "Не удалось сменить частоту");
+                        Show(Glyph.Monitor, hz > 0 ? "刷新率 " + hz + " Hz" : "切换刷新率失败");
                     }
                     break;
 
-                case EVT_KBD_OFF: Show(Glyph.Keyboard, "Подсветка выключена", true); break;
-                case EVT_KBD_LOW: Show(Glyph.Keyboard, "Низкая", false, 50); break;
-                case EVT_KBD_HIGH: Show(Glyph.Keyboard, "Высокая", false, 100); break;
-                case EVT_KBD_AUTO: Show(Glyph.Keyboard, "Подсветка: авто"); break;
+                case EVT_KBD_OFF: Show(Glyph.Keyboard, "背光已关闭", true); break;
+                case EVT_KBD_LOW: Show(Glyph.Keyboard, "低", false, 50); break;
+                case EVT_KBD_HIGH: Show(Glyph.Keyboard, "高", false, 100); break;
+                case EVT_KBD_AUTO: Show(Glyph.Keyboard, "背光：自动"); break;
 
                 case KEY_F11_LONG:
                     // Rebindable in KeyInfo (id "28F"); default action is none.
                     break;
 
-                case EVT_CAM_OUT: Show(Glyph.Camera, "Камера выдвинута"); break;
-                case EVT_CAM_IN: Show(Glyph.Camera, "Камера убрана", true); break;
+                case EVT_CAM_OUT: Show(Glyph.Camera, "摄像头已升起"); break;
+                case EVT_CAM_IN: Show(Glyph.Camera, "摄像头已收回", true); break;
 
                 default:
-                    if (cfg.Bool("ShowUnknownKeys")) Show(Glyph.Info, "Клавиша 0x" + code.ToString("X3"));
+                    if (cfg.Bool("ShowUnknownKeys")) Show(Glyph.Info, "按键 0x" + code.ToString("X3"));
                     break;
             }
         }
 
         void ShowVolume(int vol, bool muted)
         {
-            if (vol < 0) { Show(Glyph.Mute, "Нет устройства вывода звука", true); return; }
+            if (vol < 0) { Show(Glyph.Mute, "没有音频输出设备", true); return; }
             string icon = muted || vol == 0 ? Glyph.Mute : vol < 34 ? Glyph.Volume1 : vol < 67 ? Glyph.Volume2 : Glyph.Volume3;
             Show(icon, null, false, muted ? 0 : vol);
         }
@@ -502,21 +581,32 @@ namespace MBHelper
 
         void BuildMenu()
         {
-            var miOpen = new ToolStripMenuItem("Открыть MBHelper", null, delegate { OpenSettings(); });
+            var miOpen = new ToolStripMenuItem("打开 MBHelper", null, delegate { OpenSettings(); });
             miOpen.Font = new Font(miOpen.Font, FontStyle.Bold);
             menu.Items.Add(miOpen);
+
+            var miTools = new ToolStripMenuItem("工具箱");
+            miTools.DropDownItems.Add(new ToolStripMenuItem("系统工具", null, delegate { OpenSettings("tools"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("清理", null, delegate { OpenSettings("cleanup"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("启动项", null, delegate { OpenSettings("startup"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("软件管理", null, delegate { OpenSettings("apps"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("系统信息", null, delegate { OpenSettings("sysinfo"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("设备与驱动", null, delegate { OpenSettings("device"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("硬件调节", null, delegate { OpenSettings("hw"); }));
+            miTools.DropDownItems.Add(new ToolStripMenuItem("荣耀服务", null, delegate { OpenSettings("honor"); }));
+            menu.Items.Add(miTools);
             miStatus = new ToolStripMenuItem("MBHelper") { Enabled = false };
             menu.Items.Add(miStatus);
             menu.Items.Add(new ToolStripSeparator());
 
-            miEco = new ToolStripMenuItem("Экономия энергии", null, delegate { SetMode(PerfMode.Eco); });
-            miBalanced = new ToolStripMenuItem("Сбалансированный", null, delegate { SetMode(PerfMode.Balanced); });
-            miPerf = new ToolStripMenuItem("Производительность", null, delegate { SetMode(PerfMode.Performance); });
+            miEco = new ToolStripMenuItem("节能", null, delegate { SetMode(PerfMode.Eco); });
+            miBalanced = new ToolStripMenuItem("平衡", null, delegate { SetMode(PerfMode.Balanced); });
+            miPerf = new ToolStripMenuItem("性能", null, delegate { SetMode(PerfMode.Performance); });
             menu.Items.Add(miEco);
             menu.Items.Add(miBalanced);
             menu.Items.Add(miPerf);
 
-            miLaptop = new ToolStripMenuItem("Режим ноутбука (Fn+P)");
+            miLaptop = new ToolStripMenuItem("笔记本模式 (Fn+P)");
             foreach (int m in new[] { Bios.MODE_NORMAL, Bios.MODE_PERFORMANCE, Bios.MODE_HUNTER })
             {
                 int mode = m;
@@ -526,26 +616,26 @@ namespace MBHelper
             menu.Items.Add(miLaptop);
             menu.Items.Add(new ToolStripSeparator());
 
-            miCharge = new ToolStripMenuItem("Лимит заряда батареи");
+            miCharge = new ToolStripMenuItem("电池充电限制");
             foreach (var p in ChargePresets)
             {
                 int a = p[0], b = p[1];
-                string label = a == 0 && b == 100 ? "Без ограничения (до 100%)" : "Заряжать с " + a + "% до " + b + "%";
+                string label = a == 0 && b == 100 ? "不限制（充至 100%）" : "开始充电于 " + a + "% 充到 " + b + "%";
                 miCharge.DropDownItems.Add(new ToolStripMenuItem(label, null, delegate { SetCharge(a, b, true); }) { Tag = p });
             }
             miCharge.Enabled = biosOk;
             menu.Items.Add(miCharge);
 
-            miTurbo = new ToolStripMenuItem("Ускорение зарядки", null, delegate { ToggleTurbo(); });
+            miTurbo = new ToolStripMenuItem("快充", null, delegate { ToggleTurbo(); });
             miTurbo.Enabled = biosOk;
             menu.Items.Add(miTurbo);
 
-            miFnLock = new ToolStripMenuItem("Fn-Lock (F1–F12 без Fn)", null, delegate { ToggleFnLock(); });
+            miFnLock = new ToolStripMenuItem("Fn-Lock（F1–F12 无需 Fn）", null, delegate { ToggleFnLock(); });
             miFnLock.Enabled = biosOk;
             menu.Items.Add(miFnLock);
 
-            miEyeCare = new ToolStripMenuItem("Защита глаз");
-            foreach (var ec in new[] { new[] { "off", "Выкл." }, new[] { "low", "Мягкий" }, new[] { "medium", "Тёплый" }, new[] { "high", "Чтение" } })
+            miEyeCare = new ToolStripMenuItem("护眼");
+            foreach (var ec in new[] { new[] { "off", "关" }, new[] { "low", "柔和" }, new[] { "medium", "暖色" }, new[] { "high", "阅读" } })
             {
                 string mode = ec[0];
                 miEyeCare.DropDownItems.Add(new ToolStripMenuItem(ec[1], null, delegate { SetEyeCare(mode); }) { Tag = mode });
@@ -553,12 +643,12 @@ namespace MBHelper
             menu.Items.Add(miEyeCare);
             menu.Items.Add(new ToolStripSeparator());
 
-            miAutostart = new ToolStripMenuItem("Запускать при входе в Windows", null, delegate { ToggleAutostart(); });
+            miAutostart = new ToolStripMenuItem("登录 Windows 时启动", null, delegate { ToggleAutostart(); });
             menu.Items.Add(miAutostart);
-            menu.Items.Add(new ToolStripMenuItem("Настройки (settings.ini)", null, delegate { OpenInNotepad(Config.FilePath); }));
-            menu.Items.Add(new ToolStripMenuItem("Журнал", null, delegate { OpenInNotepad(Log.FilePath); }));
-            menu.Items.Add(new ToolStripMenuItem("Перезапустить", null, delegate { Restart(); }));
-            menu.Items.Add(new ToolStripMenuItem("Выход", null, delegate { ExitThread(); }));
+            menu.Items.Add(new ToolStripMenuItem("设置 (settings.ini)", null, delegate { OpenInNotepad(Config.FilePath); }));
+            menu.Items.Add(new ToolStripMenuItem("日志", null, delegate { OpenInNotepad(Log.FilePath); }));
+            menu.Items.Add(new ToolStripMenuItem("重启", null, delegate { Restart(); }));
+            menu.Items.Add(new ToolStripMenuItem("退出", null, delegate { ExitThread(); }));
 
             menu.Opening += delegate { RefreshMenu(); };
         }
@@ -585,7 +675,7 @@ namespace MBHelper
             miPerf.Checked = m == PerfMode.Performance;
             bool balancedPlan = PowerMode.IsBalancedPlanActive();
             miEco.Enabled = miBalanced.Enabled = miPerf.Enabled = balancedPlan;
-            if (!balancedPlan) miStatus.Text = "Режимы доступны только со схемой питания «Сбалансированная»";
+            if (!balancedPlan) miStatus.Text = "仅在使用「平衡」电源计划时可用";
 
             if (biosOk)
             {
@@ -596,23 +686,23 @@ namespace MBHelper
                     var p = (int[])it.Tag;
                     it.Checked = ok && ((p[0] == a && p[1] == b) || (p[0] == 0 && p[1] == 100 && (b == 0 || b == 100) && a == 0));
                 }
-                miCharge.Text = ok ? "Лимит заряда батареи: " + (b == 0 || b == 100 ? "нет" : a + "–" + b + "%") : "Лимит заряда батареи (ошибка чтения)";
+                miCharge.Text = ok ? "电池充电限制：" + (b == 0 || b == 100 ? "否" : a + "–" + b + "%") : "电池充电限制（读取错误）";
 
                 int lm = Safe(delegate { return Bios.GetLaptopMode(); }, -1);
                 int level = lm < 0 ? -1 : Safe(delegate { return Bios.GetPerfSupportLevel(); }, -1);
                 miLaptop.Enabled = lm >= 0;
-                miLaptop.Text = lm >= 0 ? "Режим ноутбука (Fn+P): " + Bios.LaptopModeName(lm).ToLowerInvariant() : "Режим ноутбука (Fn+P) (нет ответа BIOS)";
+                miLaptop.Text = lm >= 0 ? "笔记本模式 (Fn+P)：" + Bios.LaptopModeName(lm).ToLowerInvariant() : "笔记本模式 (Fn+P)（BIOS 无响应）";
                 foreach (ToolStripMenuItem it in miLaptop.DropDownItems)
                 {
                     int itemMode = (int)it.Tag;
                     it.Checked = itemMode == lm;
-                    it.Visible = itemMode != Bios.MODE_HUNTER || level >= 2 || lm == Bios.MODE_HUNTER;
+                    it.Visible = true; // Hunter 始终列出，BIOS 不支持时由调用结果提示
                 }
 
                 int turbo = Safe(delegate { return Bios.GetChargeTurbo(); }, -1);
                 miTurbo.Enabled = turbo >= 0;
                 miTurbo.Checked = turbo == 1;
-                miTurbo.Text = turbo >= 0 ? "Ускорение зарядки" : "Ускорение зарядки (не поддерживается)";
+                miTurbo.Text = turbo >= 0 ? "快充" : "快充（不支持）";
 
                 int fn = Safe(delegate { return Bios.GetFnLock(); }, -1);
                 miFnLock.Enabled = fn >= 0;
@@ -634,7 +724,7 @@ namespace MBHelper
                 Show(m == PerfMode.Performance ? Glyph.Lightning : m == PerfMode.Eco ? Glyph.Leaf : Glyph.Gauge, PowerMode.Name(m), false, -1,
                     m == PerfMode.Performance ? Orange : m == PerfMode.Eco ? Green : Color.Empty);
             }
-            else Show(Glyph.Lightning, "Не удалось сменить режим", true, -1, Red);
+            else Show(Glyph.Lightning, "切换模式失败", true, -1, Red);
             UpdateStatus();
             NotifyWindow();
         }
@@ -645,17 +735,17 @@ namespace MBHelper
             if (mode != Bios.MODE_NORMAL && SystemInformation.PowerStatus.PowerLineStatus != PowerLineStatus.Online)
             {
                 // PC Manager refuses this too (PerfModeSdk: dc_mode_not_ac_online)
-                Show(Glyph.Lightning, "Режим «" + Bios.LaptopModeName(mode) + "» работает только от сети", true, -1, Orange);
+                Show(Glyph.Lightning, "「" + Bios.LaptopModeName(mode) + "」模式仅支持外接电源", true, -1, Orange);
                 return;
             }
             bool ok = Safe(delegate { return Bios.SetLaptopMode(mode); }, false);
             Log.Write("laptop mode {0}: {1}", mode, ok ? "ok" : "failed");
-            if (!ok) { Show(Glyph.Lightning, "BIOS отклонил режим «" + Bios.LaptopModeName(mode) + "»", true, -1, Red); return; }
+            if (!ok) { Show(Glyph.Lightning, "BIOS 拒绝了模式「" + Bios.LaptopModeName(mode) + "」", true, -1, Red); return; }
             ownModeChangeTick = Environment.TickCount;
             ownModeChangeCode = mode == Bios.MODE_NORMAL ? EVT_PERF_OFF : mode == Bios.MODE_PERFORMANCE ? EVT_PERF_ON : EVT_PERF_HUNTER;
             OnFnPerf(mode == Bios.MODE_NORMAL ? "off" : mode == Bios.MODE_PERFORMANCE ? "on" : "hunter",
                      mode == Bios.MODE_NORMAL ? PerfMode.Balanced : PerfMode.Performance,
-                     mode == Bios.MODE_NORMAL ? "Режим производительности выключен" : "Режим ноутбука: " + Bios.LaptopModeName(mode));
+                     mode == Bios.MODE_NORMAL ? "性能模式已关闭" : "笔记本模式：" + Bios.LaptopModeName(mode));
         }
 
         bool IsEchoOfOwnModeChange(int code)
@@ -670,9 +760,9 @@ namespace MBHelper
             if (ok) cfg.Set("ChargeLimit", a == 0 && b == 100 ? "" : a + "-" + b);
             if (showOsd)
             {
-                if (!ok) Show(Glyph.Battery, "BIOS отклонил лимит заряда", true, -1, Red);
-                else if (a == 0 && b == 100) Show(Glyph.Charging, "Лимит заряда снят: до 100%");
-                else Show(Glyph.Charging, "Зарядка до " + b + "% (дозаряд с " + a + "%)", false, -1, Green);
+                if (!ok) Show(Glyph.Battery, "BIOS 拒绝了充电限制", true, -1, Red);
+                else if (a == 0 && b == 100) Show(Glyph.Charging, "充电限制已取消：充至 100%");
+                else Show(Glyph.Charging, "充电至 " + b + "%（从 " + a + "%)", false, -1, Green);
             }
             UpdateStatus();
             NotifyWindow();
@@ -681,7 +771,7 @@ namespace MBHelper
         void ToggleTurbo()
         {
             int cur = Safe(delegate { return Bios.GetChargeTurbo(); }, -1);
-            if (cur < 0) { Show(Glyph.Charging, "Ускорение зарядки не поддерживается", true, -1, Red); return; }
+            if (cur < 0) { Show(Glyph.Charging, "不支持快充", true, -1, Red); return; }
             SetTurbo(cur == 0, true);
         }
 
@@ -692,9 +782,9 @@ namespace MBHelper
             if (ok) cfg.Set("ChargeTurbo", on ? "on" : "off");
             if (showOsd)
             {
-                if (!ok) Show(Glyph.Charging, "BIOS отклонил ускорение зарядки", true, -1, Red);
-                else if (on) Show(Glyph.Charging, "Ускорение зарядки включено", false, -1, Green);
-                else Show(Glyph.Charging, "Ускорение зарядки выключено", true);
+                if (!ok) Show(Glyph.Charging, "BIOS 拒绝了快充", true, -1, Red);
+                else if (on) Show(Glyph.Charging, "快充已开启", false, -1, Green);
+                else Show(Glyph.Charging, "快充已关闭", true);
             }
             NotifyWindow();
         }
@@ -705,8 +795,8 @@ namespace MBHelper
             if (cur < 0) return;
             bool on = cur == 0;
             bool ok = Safe(delegate { return Bios.SetFnLock(on); }, false);
-            if (ok) Show(on ? Glyph.Lock : Glyph.Unlock, on ? "Fn-Lock включён: F1–F12 работают без Fn" : "Fn-Lock выключен: мультимедийные клавиши без Fn");
-            else Show(Glyph.Lock, "Не удалось переключить Fn-Lock", true, -1, Red);
+            if (ok) Show(on ? Glyph.Lock : Glyph.Unlock, on ? "Fn-Lock 已开启：F1–F12 无需按 Fn" : "Fn-Lock 已关闭：多媒体键无需按 Fn");
+            else Show(Glyph.Lock, "切换 Fn-Lock 失败", true, -1, Red);
             NotifyWindow();
         }
 
@@ -717,16 +807,16 @@ namespace MBHelper
             if (ok)
             {
                 cfg.Set("EyeCareMode", norm);
-                Show(Glyph.Monitor, norm == "off" ? "Защита глаз выключена" : "Защита глаз: " + EyeCare.ModeName(norm), norm == "off");
+                Show(Glyph.Monitor, norm == "off" ? "护眼已关闭" : "护眼：" + EyeCare.ModeName(norm), norm == "off");
             }
-            else Show(Glyph.Monitor, "Не удалось изменить цветовую температуру", true, -1, Red);
+            else Show(Glyph.Monitor, "更改色温失败", true, -1, Red);
             NotifyWindow();
         }
 
         void ToggleAutostart()
         {
             bool ok = Autostart.IsInstalled() ? Autostart.Remove() : Autostart.Install(Application.ExecutablePath);
-            if (!ok) MessageBox.Show("Не удалось изменить задачу планировщика. Подробности в журнале.", "MBHelper", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!ok) MessageBox.Show("修改计划任务失败。详情见日志。", "MBHelper", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         void Restart()
@@ -746,8 +836,8 @@ namespace MBHelper
             bool ac, charging;
             int pct = Battery.Percent(out ac, out charging);
             string limit = cfg.Get("ChargeLimit");
-            string line = PowerMode.Name(m) + (pct >= 0 ? " · " + pct + "%" + (charging ? " ⚡" : ac ? " (сеть)" : "") : "") +
-                          (string.IsNullOrEmpty(limit) ? "" : " · лимит " + limit.Replace("-", "–") + "%");
+            string line = PowerMode.Name(m) + (pct >= 0 ? " · " + pct + "%" + (charging ? " ⚡" : ac ? " (外接电源)" : "") : "") +
+                          (string.IsNullOrEmpty(limit) ? "" : " · 限制 " + limit.Replace("-", "–") + "%");
             miStatus.Text = line;
             string tip = "MBHelper\n" + line;
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;

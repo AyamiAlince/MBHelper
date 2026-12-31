@@ -34,8 +34,15 @@ namespace MBHelper
         public const uint LID_POWER_ON_GET = 0x00001E06;  // output[1] == 1 means on
         // Reverse-engineered from Honor PC Manager v19/v20 (PowerPolicyPlugin.dll, MonPowerPlugin.dll,
         // CommonUIManagePlugin.dll, SmartChargePlugin.dll, HardwareSdk.dll, HnRSMService\Util.dll).
-        public const uint KBD_BL_SET = 0x00001206;        // byte 2 = mode (set keyboard backlight mode)
-        public const uint KBD_BL_GET = 0x00001306;        // output[1] = mode (get keyboard backlight mode)
+        public const uint KBD_BL_SET = 0x00001406;        // byte 2 = mode (set keyboard backlight mode, \SKBM)
+        public const uint KBD_BL_GET = 0x00001306;        // output[1] = mode (get keyboard backlight mode, \GKBM)
+        public const uint KBD_BL_TIMEOUT_GET = 0x00001206; // output[1] | output[2]<<8 = timeout seconds (\GKBT)
+        public const uint KBD_BL_TIMEOUT_SET = 0x00001106; // byte 2 = low, byte 3 = high (\SKBT)
+        // Keyboard backlight modes (same values as huawei-wmi HWMI_KBD_MODE_* / Honor OSD 0x2B1..0x2B4)
+        public const int KBD_MODE_OFF = 0x02;
+        public const int KBD_MODE_LOW = 0x03;
+        public const int KBD_MODE_HIGH = 0x04;
+        public const int KBD_MODE_AUTO = 0x10;
         public const uint OS_RECOVERY_SET = 0x00002D06;   // byte 2 = 1 on / 0 off (BIOS OS Auto Recovery)
         public const uint OS_RECOVERY_GET = 0x00002E06;   // output[1] == 1 means on
         public const uint AC_STATUS_GET = 0x00003C06;     // output[1] = AC connect / adapter status
@@ -165,7 +172,7 @@ namespace MBHelper
             return Ok(Call(BATTERY_THRESH_SET, start, end));
         }
 
-        // ---- charge turbo ("Увеличение скорости зарядки" in PC Manager) ----
+        // ---- charge turbo ("加快充电速度" in PC Manager) ----
 
         /// <returns>-1 unknown / unsupported, 0 off, 1 on</returns>
         public static int GetChargeTurbo()
@@ -180,7 +187,7 @@ namespace MBHelper
             return Ok(Call(CHARGE_TURBO_SET, on ? 1 : 0, -1));
         }
 
-        // ---- laptop performance mode (what Fn+P switches; "Режим производительности" in PC Manager) ----
+        // ---- laptop performance mode (what Fn+P switches; "性能模式" in PC Manager) ----
 
         /// <returns>-1 unknown, otherwise MODE_NORMAL / MODE_PERFORMANCE / MODE_HUNTER / MODE_SILENT_HUNTER / other firmware codes</returns>
         public static int GetLaptopMode()
@@ -208,11 +215,11 @@ namespace MBHelper
         {
             switch (mode)
             {
-                case MODE_NORMAL: return "Обычный";
-                case MODE_PERFORMANCE: return "Производительность";
+                case MODE_NORMAL: return "普通";
+                case MODE_PERFORMANCE: return "性能";
                 case MODE_HUNTER: return "Hunter";
-                case MODE_SILENT_HUNTER: return "Тихий Hunter";
-                default: return mode < 0 ? "Неизвестно" : "Режим " + mode;
+                case MODE_SILENT_HUNTER: return "静音 Hunter";
+                default: return mode < 0 ? "未知" : "模式 " + mode;
             }
         }
 
@@ -273,7 +280,7 @@ namespace MBHelper
             return Ok(Call(MICMUTE_LED_SET, on ? 1 : 0, -1));
         }
 
-        // ---- keyboard backlight mode (WMI 0x1306 / 0x1206) ----
+        // ---- keyboard backlight mode (WMI 0x1306 / 0x1406) ----
 
         /// <returns>-1 unknown / unsupported, otherwise firmware keyboard backlight mode</returns>
         public static int GetKeyboardBacklightMode()
@@ -286,7 +293,37 @@ namespace MBHelper
         public static bool SetKeyboardBacklightMode(int mode)
         {
             if (mode < 0 || mode > 0xFF) throw new ArgumentOutOfRangeException("mode");
-            try { return Ok(Call(KBD_BL_SET, mode, -1)); }
+            try
+            {
+                byte[] r = Call(KBD_BL_SET, mode, -1);
+                if (!Ok(r)) return false;
+                // verify by reading the mode back
+                int back = GetKeyboardBacklightMode();
+                return back == mode || back < 0;
+            }
+            catch { return false; }
+        }
+
+        // ---- keyboard backlight timeout (WMI 0x1206 / 0x1106), seconds ----
+
+        /// <returns>-1 unknown / unsupported, otherwise timeout in seconds</returns>
+        public static int GetKeyboardBacklightTimeout()
+        {
+            byte[] r = RawQuery(KBD_BL_TIMEOUT_GET, -1, -1);
+            if (!Ok(r) || r.Length < 3) return -1;
+            return r[1] | (r[2] << 8);
+        }
+
+        public static bool SetKeyboardBacklightTimeout(int seconds)
+        {
+            if (seconds < 0 || seconds > 0xFFFF) throw new ArgumentOutOfRangeException("seconds");
+            try
+            {
+                byte[] r = Call(KBD_BL_TIMEOUT_SET, seconds & 0xFF, (seconds >> 8) & 0xFF);
+                if (!Ok(r)) return false;
+                int back = GetKeyboardBacklightTimeout();
+                return back == seconds || back < 0;
+            }
             catch { return false; }
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -27,41 +27,41 @@ namespace MBHelper
     {
         public static readonly KeyDef[] All =
         {
-            new KeyDef("281", new[] { 0x281 }, "F1 · Яркость −", "", false, "Яркость меняет Windows, MBHelper показывает уровень"),
-            new KeyDef("282", new[] { 0x282 }, "F2 · Яркость +", "", false, "Яркость меняет Windows, MBHelper показывает уровень"),
-            new KeyDef("283", new[] { 0x283, 0x2A3 }, "F3 · Тачпад", "", false, "Тачпад включает и выключает ноутбук, MBHelper показывает уведомление"),
-            new KeyDef("284", new[] { 0x284 }, "F4 · Без звука", "", true, "Включает и выключает звук"),
-            new KeyDef("285", new[] { 0x285 }, "F5 · Громкость −", "", true, "Уменьшает громкость"),
-            new KeyDef("286", new[] { 0x286 }, "F6 · Громкость +", "", true, "Увеличивает громкость"),
-            new KeyDef("287", new[] { 0x287 }, "F7 · Микрофон", "", true, "Выключает все микрофоны и зажигает светодиод"),
-            new KeyDef("288", new[] { 0x288 }, "F8 · Камера", "", true, "Включает и выключает камеру (пока работает PC Manager, переключает он)"),
-            new KeyDef("289", new[] { 0x289 }, "Wi-Fi", "", true, "Включает и выключает Wi-Fi"),
-            new KeyDef("28A", new[] { 0x28A }, "F10 · Кнопка HONOR", "", true, "Открывает окно MBHelper"),
-            new KeyDef("28B", new[] { 0x28B }, "F11 · Кнопка HONOR", "", true, "Ничего (у HONOR открывала боковую панель)"),
-            new KeyDef("28C", new[] { 0x28C, 0x28D }, "Блокировка клавиши Windows", "", false, "Блокирует ноутбук, MBHelper показывает уведомление"),
-            new KeyDef("28E", new[] { 0x28E }, "F12 · Скриншот", "", true, "Открывает «Ножницы»"),
-            new KeyDef("28F", new[] { 0x28F }, "F11 · Долгое нажатие", "", true, "Ничего (долгое нажатие F11)"),
-            new KeyDef("290", new[] { 0x290, 0x291, 0x293, 0x294, 0x296 }, "Предупреждения USB-C и зарядки", "", false, "Показывает предупреждение"),
-            new KeyDef("2A0", new[] { 0x2A0, 0x2A1, 0x2A8, 0x2A5, 0x2A6 }, "Fn+P · Режим ноутбука", "", false, "Режим переключает ноутбук, MBHelper показывает уведомление"),
-            new KeyDef("2A7", new[] { 0x2A7 }, "Частота обновления", "", true, "Переключает максимальную и минимальную частоту экрана"),
+            new KeyDef("281", new[] { 0x281 }, "F1 · 亮度 −", "", false, "亮度由 Windows 调整，MBHelper 显示数值"),
+            new KeyDef("282", new[] { 0x282 }, "F2 · 亮度 +", "", false, "亮度由 Windows 调整，MBHelper 显示数值"),
+            new KeyDef("283", new[] { 0x283, 0x2A3 }, "F3 · 触控板", "", false, "由笔记本开关触控板，MBHelper 显示通知"),
+            new KeyDef("284", new[] { 0x284 }, "F4 · 静音", "", true, "开关声音"),
+            new KeyDef("285", new[] { 0x285 }, "F5 · 音量 −", "", true, "减小音量"),
+            new KeyDef("286", new[] { 0x286 }, "F6 · 音量 +", "", true, "增大音量"),
+            new KeyDef("287", new[] { 0x287 }, "F7 · 麦克风", "", true, "关闭所有麦克风并点亮指示灯"),
+            new KeyDef("288", new[] { 0x288 }, "F8 · 摄像头", "", true, "开关摄像头（PC Manager 运行时由它切换）"),
+            new KeyDef("289", new[] { 0x289 }, "Wi-Fi", "", true, "开关 Wi-Fi"),
+            new KeyDef("28A", new[] { 0x28A }, "F10 · HONOR 键", "", true, "打开 MBHelper 窗口"),
+            new KeyDef("28B", new[] { 0x28B }, "F11 · HONOR 键", "", true, "无操作（HONOR 原为打开侧边栏）"),
+            new KeyDef("28C", new[] { 0x28C, 0x28D }, "锁定 Windows 键", "", false, "锁定笔记本，MBHelper 显示通知"),
+            new KeyDef("28E", new[] { 0x28E }, "F12 · 截屏", "", true, "打开「截图工具」"),
+            new KeyDef("28F", new[] { 0x28F }, "F11 · 长按", "", true, "无操作（长按 F11）"),
+            new KeyDef("290", new[] { 0x290, 0x291, 0x293, 0x294, 0x296 }, "USB-C 与充电警告", "", false, "显示警告"),
+            new KeyDef("2A0", new[] { 0x2A0, 0x2A1, 0x2A8, 0x2A5, 0x2A6 }, "Fn+P · 笔记本模式", "", false, "模式由笔记本切换，MBHelper 显示通知"),
+            new KeyDef("2A7", new[] { 0x2A7 }, "刷新率", "", true, "切换屏幕最高与最低刷新率"),
             // Note: osdservice.exe also checks 0x2B0 right before 0x2B1..0x2B4 (keyboard backlight events).
-            new KeyDef("2B1", new[] { 0x2B1, 0x2B2, 0x2B3, 0x2B4 }, "Fn+Пробел · Подсветка клавиатуры", "", false, "Уровень меняет ноутбук, MBHelper показывает уведомление"),
-            new KeyDef("2E0", new[] { 0x2E0, 0x2E1 }, "Выдвижная камера", "", false, "Показывает уведомление при выдвижении или убирании камеры"),
+            new KeyDef("2B1", new[] { 0x2B1, 0x2B2, 0x2B3, 0x2B4 }, "Fn+空格 · 键盘背光", "", false, "亮度由笔记本调整，MBHelper 显示通知"),
+            new KeyDef("2E0", new[] { 0x2E0, 0x2E1 }, "升降摄像头", "", false, "摄像头升起或收回时显示通知"),
         };
 
         /// <summary>Actions a rebindable key can run. Stored as Key.&lt;id&gt;=action (run:target|args for a program).</summary>
         public static readonly string[][] Actions =
         {
-            new[] { "default", "По умолчанию" },
-            new[] { "none", "Ничего не делать" },
-            new[] { "mbhelper", "Открыть окно MBHelper" },
-            new[] { "screenshot", "Скриншот («Ножницы»)" },
-            new[] { "playpause", "Воспроизведение / пауза" },
-            new[] { "next", "Следующий трек" },
-            new[] { "prev", "Предыдущий трек" },
-            new[] { "run", "Запустить программу или ссылку…" },
-            new[] { "key", "Горячая клавиша" },
-            new[] { "macro", "Макрос" },
+            new[] { "default", "默认" },
+            new[] { "none", "无操作" },
+            new[] { "mbhelper", "打开 MBHelper 窗口" },
+            new[] { "screenshot", "截屏（「截图工具」）" },
+            new[] { "playpause", "播放 / 暂停" },
+            new[] { "next", "下一曲" },
+            new[] { "prev", "上一曲" },
+            new[] { "run", "运行程序或链接…" },
+            new[] { "key", "热键" },
+            new[] { "macro", "宏" },
         };
 
         public static KeyDef Find(int code)
@@ -85,7 +85,7 @@ namespace MBHelper
                 if (string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase)) return d;
             int code;
             if (!int.TryParse(id, System.Globalization.NumberStyles.HexNumber, null, out code)) return null;
-            return new KeyDef(id.ToUpperInvariant(), new[] { code }, "Клавиша 0x" + id.ToUpperInvariant(), "", true, "Ничего (MBHelper не знает эту клавишу)");
+            return new KeyDef(id.ToUpperInvariant(), new[] { code }, "按键 0x" + id.ToUpperInvariant(), "", true, "无操作（MBHelper 不认识此按键）");
         }
 
         public static List<string> ParseSeen(string seen)

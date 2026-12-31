@@ -1,4 +1,4 @@
-// Read-only interface to the Honor touchpad NFC dynamic tag (ACPI\NTAG0001)
+﻿// Read-only interface to the Honor touchpad NFC dynamic tag (ACPI\NTAG0001)
 // via SpbNfcDriver.sys (\\.\SPBNFCDRIVER).
 //
 // Protocol summary (from SpbNfcDriver.sys 20.6.0.8):
@@ -112,7 +112,7 @@ namespace MBHelper
 
             if (!res.HardwarePresent)
             {
-                res.Note = "Устройство ACPI\\NTAG0001 не найдено в системе.";
+                res.Note = "系统中未找到设备 ACPI\\NTAG0001。";
                 return res;
             }
 
@@ -128,11 +128,11 @@ namespace MBHelper
             if (handle == IntPtr.Zero || handle == new IntPtr(INVALID_HANDLE_VALUE))
             {
                 int err = Marshal.GetLastWin32Error();
-                res.Error = "CreateFile(\\\\.\\SPBNFCDRIVER) ошибка Win32: " + err + " (0x" + err.ToString("X") + ")";
+                res.Error = "CreateFile(\\\\.\\SPBNFCDRIVER) Win32 错误：" + err + " (0x" + err.ToString("X") + ")";
                 if (err == 5)
-                    res.Note = "Доступ запрещён (возможно, требуются права администратора или устройство занято службой Honor).";
+                    res.Note = "访问被拒绝（可能需要管理员权限，或设备被 Honor 服务占用）。";
                 else if (err == 2 || err == 3)
-                    res.Note = "Драйвер SpbNfcDriver не запущен или символьная ссылка отсутствует.";
+                    res.Note = "SpbNfcDriver 驱动未运行或符号链接不存在。";
                 return res;
             }
 
@@ -155,8 +155,8 @@ namespace MBHelper
                 if (!ok)
                 {
                     int err = Marshal.GetLastWin32Error();
-                    res.Error = "IOCTL 0x04001c00 (OPEN) ошибка Win32: " + err + " (0x" + err.ToString("X") + ")";
-                    res.Note = "Символьная ссылка драйвера открыта, но открыть I2C target (RESOURCE_HUB) не удалось.";
+                    res.Error = "IOCTL 0x04001c00 (OPEN) Win32 错误：" + err + " (0x" + err.ToString("X") + ")";
+                    res.Note = "驱动的符号链接已打开，但打开 I2C target（RESOURCE_HUB）失败。";
                     return res;
                 }
 
@@ -178,7 +178,7 @@ namespace MBHelper
                     if (!ReadBytesAt(handle, off, 16, out data, out ioErr))
                     {
                         lastErr = ioErr;
-                        dump.AppendLine(string.Format("0x{0:X2}: <ошибка чтения Win32 {1} (0x{1:X})>", off, ioErr));
+                        dump.AppendLine(string.Format("0x{0:X2}：<Win32 读取错误 {1} (0x{1:X})>", off, ioErr));
                         if (off == 0x00)
                         {
                             // Fallback: try direct ReadFile without 2-byte select
@@ -192,7 +192,7 @@ namespace MBHelper
                             }
                             else
                             {
-                                res.Error = "Ошибка чтения I2C по адресу 0x00: Win32 " + ioErr + " (0x" + ioErr.ToString("X") + "), raw: " + rawErr;
+                                res.Error = "读取 I2C 地址 0x00 出错：Win32 " + ioErr + " (0x" + ioErr.ToString("X") + "), raw: " + rawErr;
                             }
                         }
                         break;
@@ -222,15 +222,15 @@ namespace MBHelper
                 if (chunksRead > 0 && string.IsNullOrEmpty(res.Error))
                 {
                     string prefix = string.IsNullOrEmpty(ccSummary) ? "" : ccSummary + " | ";
-                    res.Note = prefix + "Прочитано: " + (chunksRead * 16) + " Б (только чтение; запись >2 Б ограничена фильтром SpbNfcDriver).";
+                    res.Note = prefix + "已读取：" + (chunksRead * 16) + " 字节（只读；超过 2 字节的写入受 SpbNfcDriver 过滤器限制）。";
                 }
                 else if (chunksRead > 0 && lastErr != 0)
                 {
-                    res.Note = "Частичное чтение (" + (chunksRead * 16) + " Б), останов на ошибке Win32 " + lastErr + ".";
+                    res.Note = "部分读取 (" + (chunksRead * 16) + " 字节），在 Win32 错误处停止 " + lastErr + ".";
                 }
                 else if (string.IsNullOrEmpty(res.Note))
                 {
-                    res.Note = "Target I2C открыт и корректно закрыт, но чип не вернул данные (возможно, другой формат команды I2C или питание метки выключено).";
+                    res.Note = "I2C 目标已打开并正常关闭，但芯片未返回数据（可能 I2C 命令格式不同或标签未供电）。";
                 }
             }
             catch (Exception ex)
@@ -333,7 +333,7 @@ namespace MBHelper
             int min = block0[13] & 0x0F;
             int bytesCap = block0[14] * 8;
             string access = block0[15] == 0x00 ? "R/W" : "0x" + block0[15].ToString("X2");
-            return string.Format("NFC Forum Type 2 v{0}.{1}, {2} Б ({3})", maj, min, bytesCap, access);
+            return string.Format("NFC Forum Type 2 v{0}.{1}，{2} 字节（{3}）", maj, min, bytesCap, access);
         }
 
         private static string FormatHexRow(byte[] data)

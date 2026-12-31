@@ -30,20 +30,47 @@
                         IsPaneToggleButtonVisible="False" OpenPaneLength="232" IsTitleBarAutoPaddingEnabled="False"
                         SelectionChanged="Nav_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="NavHome" Content="Главная" Tag="home">
+                <NavigationViewItem x:Name="NavHome" Content="主页" Tag="home">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Клавиши" Tag="keys">
+                <NavigationViewItem Content="按键" Tag="keys">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE765;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="NFC (тачпад)" Tag="nfc">
+                <NavigationViewItem Content="NFC（触控板）" Tag="nfc">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE961;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Уведомления" Tag="osd">
+                <NavigationViewItem Content="通知" Tag="osd">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xEA8F;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Система" Tag="system">
+                <NavigationViewItem Content="系统" Tag="system">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="系统工具" Tag="tools">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE912;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="清理" Tag="cleanup">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE74D;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="启动项" Tag="startup">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7E8;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="软件" Tag="apps">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="系统信息" Tag="sysinfo">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE946;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="设备" Tag="device">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE772;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="硬件" Tag="hw">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F5;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="智慧音频" Tag="audio">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE767;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="荣耀服务" Tag="honor">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE90F;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
@@ -52,11 +79,11 @@
 
                     <!-- ===================== HOME ===================== -->
                     <StackPanel x:Name="PageHome" Spacing="4">
-                        <TextBlock Text="Главная" Style="{StaticResource PageTitleStyle}" />
+                        <TextBlock Text="主页" Style="{StaticResource PageTitleStyle}" />
 
                         <InfoBar x:Name="BiosBar" Severity="Error" IsClosable="False" IsOpen="False"
-                                 Title="BIOS-интерфейс недоступен"
-                                 Message="Лимит заряда и Fn-Lock не работают. Запустите MBHelper с правами администратора." />
+                                 Title="BIOS 接口不可用"
+                                 Message="充电限制和 Fn-Lock 不起作用。请以管理员权限运行 MBHelper。" />
 
                         <!-- battery -->
                         <Border Style="{StaticResource CardStyle}" Padding="24,20,24,20">
@@ -79,10 +106,10 @@
                         </Border>
 
                         <!-- performance mode -->
-                        <TextBlock Text="Режим работы" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="工作模式" Style="{StaticResource SectionHeaderStyle}" />
                         <InfoBar x:Name="PlanBar" Severity="Warning" IsClosable="False" IsOpen="False"
-                                 Title="Нужна схема электропитания «Сбалансированная»"
-                                 Message="Режимы Windows работают только с ней. Выберите её в «Панель управления → Электропитание»." />
+                                 Title="需要「平衡」电源计划"
+                                 Message="Windows 模式仅在平衡电源计划下有效。请在「控制面板 → 电源选项」中选择它。" />
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -92,22 +119,22 @@
                             <ToggleButton x:Name="ModeEco" Tag="Eco" Click="Mode_Click" Style="{StaticResource ModeTileStyle}">
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xEC0A;" FontSize="22" HorizontalAlignment="Left" />
-                                    <TextBlock Text="Экономия" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Тише и дольше от батареи" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
+                                    <TextBlock Text="节能" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="更安静、续航更久" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="ModeBalanced" Grid.Column="1" Tag="Balanced" Click="Mode_Click" Style="{StaticResource ModeTileStyle}">
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xEC49;" FontSize="22" HorizontalAlignment="Left" />
-                                    <TextBlock Text="Баланс" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Обычная работа" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
+                                    <TextBlock Text="均衡" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="普通模式" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="ModePerformance" Grid.Column="2" Tag="Performance" Click="Mode_Click" Style="{StaticResource ModeTileStyle}">
                                 <StackPanel Spacing="6">
                                     <FontIcon Glyph="&#xE945;" FontSize="22" HorizontalAlignment="Left" />
-                                    <TextBlock Text="Производительность" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Максимум мощности процессора" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
+                                    <TextBlock Text="性能" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="CPU 最大功率" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Opacity="0.8" />
                                 </StackPanel>
                             </ToggleButton>
                         </Grid>
@@ -122,14 +149,14 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE765;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Режим ноутбука (Fn+P)" />
+                                    <TextBlock Text="笔记本模式 (Fn+P)" />
                                     <TextBlock x:Name="FnPDesc" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="FnPCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center" Visibility="Collapsed"
                                           SelectionChanged="FnPCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Обычный" Tag="0" />
-                                    <ComboBoxItem Content="Производительность" Tag="1" />
-                                    <ComboBoxItem x:Name="FnPHunterItem" Content="Hunter" Tag="3" Visibility="Collapsed" />
+                                    <ComboBoxItem Content="普通" Tag="0" />
+                                    <ComboBoxItem Content="性能" Tag="1" />
+                                    <ComboBoxItem x:Name="FnPHunterItem" Content="Hunter" Tag="3" />
                                 </ComboBox>
                                 <Border x:Name="FnPBadge" Grid.Column="2" CornerRadius="12" Padding="14,5,14,6" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -141,35 +168,35 @@
                         </Border>
 
                         <!-- sensors (BIOS) -->
-                        <TextBlock x:Name="SensorsHeader" Text="Датчики" Style="{StaticResource SectionHeaderStyle}" Visibility="Collapsed" />
+                        <TextBlock x:Name="SensorsHeader" Text="传感器" Style="{StaticResource SectionHeaderStyle}" Visibility="Collapsed" />
                         <Border x:Name="SensorsCard" Style="{StaticResource CardStyle}" Padding="24,16,24,16" Visibility="Collapsed">
                             <!-- a row of tiles: sensors the BIOS does not report are collapsed and take no space -->
                             <StackPanel Orientation="Horizontal" Spacing="56">
                                 <StackPanel x:Name="SensorCpu" Spacing="2" Visibility="Collapsed">
                                     <TextBlock x:Name="SensorCpuValue" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
-                                    <TextBlock Text="Процессор" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="CPU" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <StackPanel x:Name="SensorGpu" Spacing="2" Visibility="Collapsed">
                                     <TextBlock x:Name="SensorGpuValue" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
-                                    <TextBlock Text="Видеоядро" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="核显" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <StackPanel x:Name="SensorBattery" Spacing="2" Visibility="Collapsed">
                                     <TextBlock x:Name="SensorBatteryValue" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
-                                    <TextBlock Text="Батарея" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="电池" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <StackPanel x:Name="SensorFan1" Spacing="2" Visibility="Collapsed">
                                     <TextBlock x:Name="SensorFan1Value" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
-                                    <TextBlock x:Name="SensorFan1Label" Text="Вентилятор" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock x:Name="SensorFan1Label" Text="风扇" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <StackPanel x:Name="SensorFan2" Spacing="2" Visibility="Collapsed">
                                     <TextBlock x:Name="SensorFan2Value" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="NoWrap" />
-                                    <TextBlock Text="Вентилятор 2" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="风扇 2" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                             </StackPanel>
                         </Border>
 
                         <!-- battery limit -->
-                        <TextBlock Text="Батарея" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="电池" Style="{StaticResource SectionHeaderStyle}" />
                         <Border Style="{StaticResource CardStyle}">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -179,29 +206,29 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE83E;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Лимит заряда" />
-                                    <TextBlock Text="Батарея служит дольше, если не держать её на 100%. Значение хранится в BIOS." Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="充电限制" />
+                                    <TextBlock Text="电池保持在 100% 以下使用更耐久。该值保存在 BIOS 中。" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="ChargeCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center"
                                           SelectionChanged="ChargeCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Без ограничения" Tag="0-100" />
-                                    <ComboBoxItem Content="До 90% (дозаряд с 70%)" Tag="70-90" />
-                                    <ComboBoxItem Content="До 80% (дозаряд с 50%)" Tag="50-80" />
-                                    <ComboBoxItem Content="До 70% (дозаряд с 40%)" Tag="40-70" />
-                                    <ComboBoxItem Content="Свой диапазон…" Tag="custom" />
+                                    <ComboBoxItem Content="不限制" Tag="0-100" />
+                                    <ComboBoxItem Content="充至 90%（70% 起补电）" Tag="70-90" />
+                                    <ComboBoxItem Content="充至 80%（50% 起补电）" Tag="50-80" />
+                                    <ComboBoxItem Content="充至 70%（40% 起补电）" Tag="40-70" />
+                                    <ComboBoxItem Content="自定义范围…" Tag="custom" />
                                 </ComboBox>
                             </Grid>
                         </Border>
                         <Border x:Name="CustomChargeCard" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="36,0,0,0">
-                                <TextBlock Text="Начинать зарядку ниже" VerticalAlignment="Center" />
+                                <TextBlock Text="低于此值开始充电" VerticalAlignment="Center" />
                                 <NumberBox x:Name="CustomStart" Minimum="0" Maximum="95" SmallChange="5" LargeChange="10" Value="70"
                                            SpinButtonPlacementMode="Compact" Width="96" />
-                                <TextBlock Text="% и заряжать до" VerticalAlignment="Center" />
+                                <TextBlock Text="% 并充电至" VerticalAlignment="Center" />
                                 <NumberBox x:Name="CustomEnd" Minimum="5" Maximum="100" SmallChange="5" LargeChange="10" Value="90"
                                            SpinButtonPlacementMode="Compact" Width="96" />
                                 <TextBlock Text="%" VerticalAlignment="Center" />
-                                <Button Content="Применить" Style="{StaticResource AccentButtonStyle}" Click="CustomApply_Click" Margin="8,0,0,0" />
+                                <Button Content="应用" Style="{StaticResource AccentButtonStyle}" Click="CustomApply_Click" Margin="8,0,0,0" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource CardStyle}">
@@ -213,16 +240,16 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE945;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Ускорение зарядки" />
-                                    <TextBlock x:Name="TurboText" Text="Заряжает быстрее от штатного адаптера HONOR. Та же команда BIOS, что в PC Manager." Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="快充" />
+                                    <TextBlock x:Name="TurboText" Text="使用原装 HONOR 适配器充电更快。与 PC Manager 相同的 BIOS 命令。" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
-                                <ToggleSwitch x:Name="TurboSwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                <ToggleSwitch x:Name="TurboSwitch" Grid.Column="2" OnContent="开" OffContent="关" MinWidth="0"
                                               Toggled="Turbo_Toggled" />
                             </Grid>
                         </Border>
 
                         <!-- power -->
-                        <TextBlock Text="Питание" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="电源" Style="{StaticResource SectionHeaderStyle}" />
                         <Border Style="{StaticResource CardStyle}">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -232,16 +259,16 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE7E8;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Включаться при открытии крышки" />
-                                    <TextBlock x:Name="LidText" Text="Выключенный ноутбук включится сам, как только его откроют. Настройка хранится в BIOS." Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="开盖时自动开机" />
+                                    <TextBlock x:Name="LidText" Text="关机的笔记本在开盖时会自动开机。该设置保存在 BIOS 中。" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
-                                <ToggleSwitch x:Name="LidSwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                <ToggleSwitch x:Name="LidSwitch" Grid.Column="2" OnContent="开" OffContent="关" MinWidth="0"
                                               Toggled="Lid_Toggled" />
                             </Grid>
                         </Border>
 
                         <!-- keyboard -->
-                        <TextBlock Text="Клавиатура" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="键盘" Style="{StaticResource SectionHeaderStyle}" />
                         <Border Style="{StaticResource CardStyle}">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -252,36 +279,59 @@
                                 <FontIcon Glyph="&#xE72E;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Fn-Lock" />
-                                    <TextBlock Text="F1–F12 работают без нажатия Fn, а громкость и прочее — вместе с Fn" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="F1–F12 无需按 Fn，音量等多媒体键需配合 Fn" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
-                                <ToggleSwitch x:Name="FnLockSwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                <ToggleSwitch x:Name="FnLockSwitch" Grid.Column="2" OnContent="开" OffContent="关" MinWidth="0"
                                               Toggled="FnLock_Toggled" />
                             </Grid>
                         </Border>
                         <Border x:Name="KbdBlCard" Style="{StaticResource CardStyle}" Visibility="Collapsed">
-                            <Grid ColumnSpacing="16">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE765;" Style="{StaticResource RowIconStyle}" />
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Подсветка клавиатуры" />
-                                    <TextBlock x:Name="KbdBlText" Text="Управление режимом подсветки напрямую через BIOS" Style="{StaticResource RowDescStyle}" />
-                                </StackPanel>
-                                <ComboBox x:Name="KbdBlCombo" Grid.Column="2" MinWidth="180" VerticalAlignment="Center"
-                                          SelectionChanged="KbdBlCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Выкл." Tag="0" />
-                                    <ComboBoxItem Content="Низкая" Tag="1" />
-                                    <ComboBoxItem Content="Высокая" Tag="2" />
-                                    <ComboBoxItem Content="Авто" Tag="3" />
-                                </ComboBox>
-                            </Grid>
+                            <StackPanel Spacing="12">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE765;" Style="{StaticResource RowIconStyle}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="键盘背光" />
+                                        <TextBlock x:Name="KbdBlText" Text="直接通过 BIOS 控制背光模式" Style="{StaticResource RowDescStyle}" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="KbdBlCombo" Grid.Column="2" MinWidth="180" VerticalAlignment="Center"
+                                              SelectionChanged="KbdBlCombo_SelectionChanged">
+                                        <ComboBoxItem Content="关" Tag="2" />
+                                        <ComboBoxItem Content="低" Tag="3" />
+                                        <ComboBoxItem Content="高" Tag="4" />
+                                        <ComboBoxItem Content="自动" Tag="16" />
+                                    </ComboBox>
+                                </Grid>
+                                <Grid x:Name="KbdBlTimeoutRow" ColumnSpacing="16" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <FontIcon Glyph="&#xE823;" Style="{StaticResource RowIconStyle}" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="背光超时" />
+                                        <TextBlock x:Name="KbdBlTimeoutText" Text="" Style="{StaticResource RowDescStyle}" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="KbdTimeoutCombo" Grid.Column="2" MinWidth="180" VerticalAlignment="Center"
+                                              SelectionChanged="KbdTimeoutCombo_SelectionChanged">
+                                        <ComboBoxItem Content="15 秒" Tag="15" />
+                                        <ComboBoxItem Content="30 秒" Tag="30" />
+                                        <ComboBoxItem Content="1 分钟" Tag="60" />
+                                        <ComboBoxItem Content="5 分钟" Tag="300" />
+                                        <ComboBoxItem Content="10 分钟" Tag="600" />
+                                        <ComboBoxItem Content="永不" Tag="0" />
+                                    </ComboBox>
+                                </Grid>
+                            </StackPanel>
                         </Border>
 
                         <!-- display / eye care -->
-                        <TextBlock Text="Экран" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="屏幕" Style="{StaticResource SectionHeaderStyle}" />
                         <Border Style="{StaticResource CardStyle}">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -291,15 +341,15 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE793;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Защита глаз" />
-                                    <TextBlock Text="Программный фильтр синего света (Win32 гамма-коррекция, без служб HONOR)" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="护眼" />
+                                    <TextBlock Text="软件蓝光过滤（Win32 伽马校正，不依赖 HONOR 服务）" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="EyeCareCombo" Grid.Column="2" MinWidth="220" VerticalAlignment="Center"
                                           SelectionChanged="EyeCareCombo_SelectionChanged">
-                                    <ComboBoxItem Content="Выкл." Tag="off" />
-                                    <ComboBoxItem Content="Мягкий (5000K)" Tag="low" />
-                                    <ComboBoxItem Content="Тёплый (4000K)" Tag="medium" />
-                                    <ComboBoxItem Content="Чтение (3200K)" Tag="high" />
+                                    <ComboBoxItem Content="关" Tag="off" />
+                                    <ComboBoxItem Content="柔和 (5000K)" Tag="low" />
+                                    <ComboBoxItem Content="暖色 (4000K)" Tag="medium" />
+                                    <ComboBoxItem Content="阅读 (3200K)" Tag="high" />
                                 </ComboBox>
                             </Grid>
                         </Border>
@@ -314,10 +364,10 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE777;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Автовосстановление ОС (BIOS)" />
-                                    <TextBlock x:Name="OsRecoveryText" Text="Переключатель OS Auto Recovery в прошивке BIOS" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="系统自动恢复 (BIOS)" />
+                                    <TextBlock x:Name="OsRecoveryText" Text="BIOS 固件中的 OS Auto Recovery 开关" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
-                                <ToggleSwitch x:Name="OsRecoverySwitch" Grid.Column="2" OnContent="Вкл." OffContent="Выкл." MinWidth="0"
+                                <ToggleSwitch x:Name="OsRecoverySwitch" Grid.Column="2" OnContent="开" OffContent="关" MinWidth="0"
                                               Toggled="OsRecovery_Toggled" />
                             </Grid>
                         </Border>
@@ -325,40 +375,40 @@
 
                     <!-- ===================== KEYS ===================== -->
                     <StackPanel x:Name="PageKeys" Spacing="4" Visibility="Collapsed">
-                        <TextBlock Text="Клавиши" Style="{StaticResource PageTitleStyle}" />
+                        <TextBlock Text="按键" Style="{StaticResource PageTitleStyle}" />
                         <TextBlock Style="{StaticResource RowDescStyle}" Margin="1,0,0,12"
-                                   Text="Здесь только клавиши, которые этот ноутбук присылает через BIOS. Нажмите клавишу, и её строка подсветится. Кнопки HONOR, громкость, микрофон и камеру можно переназначить." />
+                                   Text="这里只列出这台笔记本通过 BIOS 上报的按键。按下按键后对应行会高亮。HONOR 键、音量、麦克风和摄像头均可重新映射。" />
                         <TextBlock x:Name="KeysEmpty" Style="{StaticResource BodyTextBlockStyle}" Margin="1,8,0,8" Visibility="Collapsed"
-                                   Text="Пока ни одна клавиша не нажималась. Нажмите любую Fn-клавишу, и она появится здесь." />
+                                   Text="尚未按下任何按键。按任意 Fn 键后它会显示在这里。" />
                         <StackPanel x:Name="KeyRows" Spacing="4" />
-                        <TextBlock x:Name="CommonKeysHeader" Text="Общие" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock x:Name="CommonKeysHeader" Text="通用" Style="{StaticResource SectionHeaderStyle}" />
                         <StackPanel x:Name="CommonKeyRows" Spacing="4" />
                         <InfoBar Severity="Warning" IsClosable="False" IsOpen="True" Margin="0,16,0,0"
-                                 Title="Камера (F8)"
-                                 Message="Пока PC Manager установлен, F8 отключает камере питание через его службу. Без PC Manager камеру включает и выключает MBHelper: отключает само устройство в Windows, питание при этом остаётся. Перед удалением PC Manager включите камеру клавишей F8, иначе Windows её не увидит." />
+                                 Title="摄像头 (F8)"
+                                 Message="PC Manager 存在时，F8 通过其服务给摄像头断电。没有 PC Manager 时由 MBHelper 开关摄像头：在 Windows 中禁用设备本身，电源保持接通。删除 PC Manager 前请先用 F8 打开摄像头，否则 Windows 将无法识别它。" />
                         <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
-                                 Title="Клавиши, которых здесь нет"
-                                 Message="Если клавиша не появляется после нажатия (например F9 или F12), ноутбук отправляет её как обычную клавишу Windows, мимо BIOS, и MBHelper её не видит." />
+                                 Title="未在此列出的按键"
+                                 Message="如果按下按键后这里没有出现（如 F9 或 F12），说明笔记本把它作为普通 Windows 按键发送、绕过了 BIOS，MBHelper 看不到它。" />
                     </StackPanel>
 
                     <!-- ===================== NFC ===================== -->
                     <StackPanel x:Name="PageNfc" Spacing="4" Visibility="Collapsed">
-                        <TextBlock Text="NFC (тачпад)" Style="{StaticResource PageTitleStyle}" />
+                        <TextBlock Text="NFC（触控板）" Style="{StaticResource PageTitleStyle}" />
                         <InfoBar Severity="Informational" IsClosable="False" IsOpen="True" Margin="0,0,0,8"
-                                 Title="Пассивная метка NXP NTAG (ACPI\NTAG0001)"
-                                 Message="Чип в тачпаде — динамическая NFC-метка over I2C (\\.\SPBNFCDRIVER). Чтение и проверка работают напрямую без HONOR PC Manager; запись длиннее 2 байт ограничена фильтром драйвера." />
+                                 Title="NXP NTAG 被动标签 (ACPI\NTAG0001)"
+                                 Message="触控板中的芯片是通过 I2C (\\.\SPBNFCDRIVER) 访问的动态 NFC 标签。读取与校验可直接工作，无需 HONOR PC Manager；超过 2 字节的写入受驱动过滤器限制。" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
                             <Button x:Name="NfcProbeBtn" Style="{StaticResource AccentButtonStyle}" Click="NfcProbe_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                                    <TextBlock Text="Проверить и прочитать метку" />
+                                    <TextBlock Text="检查并读取标签" />
                                 </StackPanel>
                             </Button>
                             <Button x:Name="NfcCopyUidBtn" IsEnabled="False" Click="NfcCopyUid_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                                    <TextBlock Text="Копировать UID" />
+                                    <TextBlock Text="复制 UID" />
                                 </StackPanel>
                             </Button>
                             <ProgressRing x:Name="NfcSpinner" Width="20" Height="20" IsActive="False" Visibility="Collapsed" VerticalAlignment="Center" />
@@ -372,8 +422,8 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE961;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock Text="Состояние устройства" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock x:Name="NfcStatusText" Text="Нажмите «Проверить и прочитать метку» для опроса драйвера." Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" />
+                                    <TextBlock Text="设备状态" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock x:Name="NfcStatusText" Text="点击「检查并读取标签」以轮询驱动。" Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" />
                                     <TextBlock x:Name="NfcUidText" Text="" Style="{StaticResource BodyTextBlockStyle}" IsTextSelectionEnabled="True" Visibility="Collapsed" />
                                     <TextBlock x:Name="NfcNdefText" Text="" Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
                                     <TextBlock x:Name="NfcErrorText" Text="" Style="{StaticResource RowDescStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
@@ -382,15 +432,15 @@
                             </Grid>
                         </Border>
 
-                        <TextBlock Text="Дамп памяти (raw hex)" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="内存转储（原始 hex）" Style="{StaticResource SectionHeaderStyle}" />
                         <TextBox x:Name="NfcDumpBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                                  FontFamily="Cascadia Mono, Consolas, Courier New" FontSize="12"
-                                 MinHeight="120" MaxHeight="260" PlaceholderText="Данных пока нет" />
+                                 MinHeight="120" MaxHeight="260" PlaceholderText="暂无数据" />
                     </StackPanel>
 
                     <!-- ===================== OSD ===================== -->
                     <StackPanel x:Name="PageOsd" Spacing="4" Visibility="Collapsed">
-                        <TextBlock Text="Уведомления" Style="{StaticResource PageTitleStyle}" />
+                        <TextBlock Text="通知" Style="{StaticResource PageTitleStyle}" />
                         <Border Style="{StaticResource CardStyle}">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -400,14 +450,14 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE7F4;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Положение на экране" />
-                                    <TextBlock Text="Где показывать всплывающие уведомления OSD" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="屏幕位置" />
+                                    <TextBlock Text="OSD 弹窗显示位置" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <ComboBox x:Name="OsdPositionCombo" Grid.Column="2" MinWidth="180" VerticalAlignment="Center"
                                           SelectionChanged="OsdPosition_SelectionChanged">
-                                    <ComboBoxItem Content="Снизу" Tag="bottom" />
-                                    <ComboBoxItem Content="По центру" Tag="center" />
-                                    <ComboBoxItem Content="Сверху" Tag="top" />
+                                    <ComboBoxItem Content="底部" Tag="bottom" />
+                                    <ComboBoxItem Content="居中" Tag="center" />
+                                    <ComboBoxItem Content="顶部" Tag="top" />
                                 </ComboBox>
                             </Grid>
                         </Border>
@@ -421,8 +471,8 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE916;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Длительность" />
-                                    <TextBlock Text="Сколько секунд уведомление остаётся на экране" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="时长" />
+                                    <TextBlock Text="通知在屏幕上停留秒数" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
                                 <Slider x:Name="OsdSecondsSlider" Grid.Column="2" Width="200" Minimum="0.6" Maximum="5" StepFrequency="0.2"
                                         VerticalAlignment="Center" ValueChanged="OsdSeconds_ValueChanged" />
@@ -438,17 +488,17 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE946;" Style="{StaticResource RowIconStyle}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Неизвестные клавиши" />
-                                    <TextBlock Text="Показывать код клавиши, которую MBHelper ещё не знает (для отладки)" Style="{StaticResource RowDescStyle}" />
+                                    <TextBlock Text="未知按键" />
+                                    <TextBlock Text="显示 MBHelper 尚不认识的按键代码（调试用）" Style="{StaticResource RowDescStyle}" />
                                 </StackPanel>
-                                <ToggleSwitch Grid.Column="2" Tag="ShowUnknownKeys" Toggled="ConfigToggle_Toggled" OnContent="Вкл." OffContent="Выкл." MinWidth="0" x:Name="UnknownKeysSwitch" />
+                                <ToggleSwitch Grid.Column="2" Tag="ShowUnknownKeys" Toggled="ConfigToggle_Toggled" OnContent="开" OffContent="关" MinWidth="0" x:Name="UnknownKeysSwitch" />
                             </Grid>
                         </Border>
                         <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
                             <Button Style="{StaticResource AccentButtonStyle}" Click="OsdDemo_Click">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE768;" FontSize="14" />
-                                    <TextBlock Text="Показать пример" />
+                                    <TextBlock Text="显示示例" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -456,38 +506,61 @@
 
                     <!-- ===================== SYSTEM ===================== -->
                     <StackPanel x:Name="PageSystem" Spacing="4" Visibility="Collapsed">
-                        <TextBlock Text="Система" Style="{StaticResource PageTitleStyle}" />
+                        <TextBlock Text="系统" Style="{StaticResource PageTitleStyle}" />
+
+                        <TextBlock Text="语言" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}">
+                            <Grid ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE774;" Style="{StaticResource RowIconStyle}" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="界面语言" />
+                                    <TextBlock Text="切换后立即生效，默认简体中文" Style="{StaticResource RowDescStyle}" />
+                                </StackPanel>
+                                <ComboBox x:Name="LangCombo" Grid.Column="2" MinWidth="180" VerticalAlignment="Center"
+                                          SelectionChanged="LangCombo_SelectionChanged">
+                                    <ComboBoxItem Content="简体中文" Tag="zh-CN" />
+                                    <ComboBoxItem Content="English" Tag="en" />
+                                    <ComboBoxItem Content="Русский" Tag="ru" />
+                                    <ComboBoxItem Content="繁體中文" Tag="zh-TW" />
+                                </ComboBox>
+                            </Grid>
+                        </Border>
 
                         <InfoBar x:Name="CoreBar" Severity="Error" IsClosable="False" IsOpen="False"
-                                 Title="Фоновая часть MBHelper не запущена"
-                                 Message="Без неё не работают Fn-клавиши и уведомления.">
+                                 Title="MBHelper 后台部分未运行"
+                                 Message="缺少它 Fn 按键和通知将无法工作。">
                             <InfoBar.ActionButton>
-                                <Button Content="Запустить" Click="StartCore_Click" />
+                                <Button Content="运行" Click="StartCore_Click" />
                             </InfoBar.ActionButton>
                         </InfoBar>
                         <InfoBar x:Name="PcManagerBar" Severity="Warning" IsClosable="False" IsOpen="False"
-                                 Title="HONOR PC Manager всё ещё работает">
+                                 Title="HONOR PC Manager 仍在运行">
                             <InfoBar.ActionButton>
-                                <Button Content="Установленные приложения" Click="OpenApps_Click" />
+                                <Button Content="已安装的应用" Click="OpenApps_Click" />
                             </InfoBar.ActionButton>
                         </InfoBar>
 
                         <StackPanel x:Name="SystemRows" Spacing="4" />
 
-                        <TextBlock Text="Обслуживание" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="维护" Style="{StaticResource SectionHeaderStyle}" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button Click="OpenLog_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xF0E3;" FontSize="14" /><TextBlock Text="Журнал" /></StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xF0E3;" FontSize="14" /><TextBlock Text="日志" /></StackPanel>
                             </Button>
                             <Button Click="Diag_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9D9;" FontSize="14" /><TextBlock Text="Диагностика" /></StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE9D9;" FontSize="14" /><TextBlock Text="诊断" /></StackPanel>
                             </Button>
                             <Button Click="OpenFolder_Click">
-                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE838;" FontSize="14" /><TextBlock Text="Папка настроек" /></StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE838;" FontSize="14" /><TextBlock Text="设置文件夹" /></StackPanel>
                             </Button>
                         </StackPanel>
 
-                        <TextBlock Text="О программе" Style="{StaticResource SectionHeaderStyle}" />
+                        <TextBlock Text="关于" Style="{StaticResource SectionHeaderStyle}" />
                         <Border Style="{StaticResource CardStyle}">
                             <Grid ColumnSpacing="16">
                                 <Grid.ColumnDefinitions>
@@ -500,6 +573,381 @@
                                     <TextBlock x:Name="AboutText" Style="{StaticResource RowDescStyle}" IsTextSelectionEnabled="True" />
                                 </StackPanel>
                             </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== TOOLS ===================== -->
+                    <StackPanel x:Name="PageTools" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="系统工具" Style="{StaticResource PageTitleStyle}" />
+
+                        <TextBlock Text="一键体检" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <TextBlock x:Name="CheckupScoreText" Style="{StaticResource SubtitleTextBlockStyle}" Text="尚未体检" VerticalAlignment="Center" />
+                                    <Button x:Name="CheckupBtn" Content="一键体检" Click="Checkup_Click" />
+                                    <ProgressRing x:Name="CheckupRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock x:Name="CheckupSummary" Style="{StaticResource RowDescStyle}" Text="8 项只读检查，满分 100 分" TextWrapping="Wrap" />
+                                <ListView x:Name="CheckupList" SelectionMode="None" IsItemClickEnabled="False" MaxHeight="320" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="进程与内存" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="刷新" Click="ProcRefresh_Click" />
+                                    <Button Content="结束所选" Click="ProcKill_Click" />
+                                    <Button Content="释放内存" Click="ProcTrim_Click" />
+                                    <Button Content="清理后台" Click="ProcKillIdle_Click" />
+                                    <ProgressRing x:Name="ProcRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock x:Name="ProcMemText" Style="{StaticResource RowDescStyle}" Text="内存信息" TextWrapping="Wrap" />
+                                <ListView x:Name="ProcList" SelectionMode="Single" MaxHeight="360" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="网速悬浮窗" Style="{StaticResource SectionHeaderStyle}" />
+                        <StackPanel x:Name="FloatRows" Spacing="4" />
+
+                        <TextBlock Text="弹窗拦截（本地规则，默认关闭）" Style="{StaticResource SectionHeaderStyle}" />
+                        <StackPanel x:Name="PopupRows" Spacing="4" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="PopupStatusText" Style="{StaticResource RowDescStyle}" Text="未启动" TextWrapping="Wrap" />
+                                <ListView x:Name="PopupRecentList" SelectionMode="None" MaxHeight="200" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="截图与录屏" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="截图" Click="Shot_Click" />
+                                    <Button Content="开始录屏" Click="RecStart_Click" />
+                                    <Button Content="停止录屏" Click="RecStop_Click" />
+                                    <Button Content="截图文件夹" Click="ShotFolder_Click" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="投屏 (Win+K)" Click="Cast_Click" />
+                                    <Button Content="手机连接" Click="PhoneLink_Click" />
+                                    <Button Content="显示设置" Click="DisplaySettings_Click" />
+                                </StackPanel>
+                                <TextBlock x:Name="ScreenToolsText" Style="{StaticResource RowDescStyle}" Text="" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== CLEANUP ===================== -->
+                    <StackPanel x:Name="PageCleanup" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="清理" Style="{StaticResource PageTitleStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="CleanScanBtn" Content="扫描垃圾" Click="CleanScan_Click" />
+                                    <Button x:Name="CleanRunBtn" Content="清理所选" Click="CleanRun_Click" IsEnabled="False" />
+                                    <ProgressRing x:Name="CleanRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock x:Name="CleanTotalText" Style="{StaticResource SubtitleTextBlockStyle}" Text="尚未扫描" TextWrapping="Wrap" />
+                                <TextBlock x:Name="CleanStatusText" Style="{StaticResource RowDescStyle}" Text="" TextWrapping="Wrap" />
+                                <ListView x:Name="CleanList" SelectionMode="Multiple" MaxHeight="360" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="大文件" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="最小 (MB)" VerticalAlignment="Center" />
+                                    <NumberBox x:Name="BigMinBox" Minimum="10" Maximum="102400" Value="100" Width="140" />
+                                    <Button x:Name="BigScanBtn" Content="查找大文件" Click="BigScan_Click" />
+                                    <ProgressRing x:Name="BigRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock x:Name="BigStatusText" Style="{StaticResource RowDescStyle}" Text="只列出，不删除" TextWrapping="Wrap" />
+                                <ListView x:Name="BigList" SelectionMode="None" MaxHeight="360" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== STARTUP ===================== -->
+                    <StackPanel x:Name="PageStartup" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="启动项" Style="{StaticResource PageTitleStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="StartupRefreshBtn" Content="刷新" Click="StartupRefresh_Click" />
+                            <ProgressRing x:Name="StartupRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="StartupStatusText" Style="{StaticResource RowDescStyle}" Text="" TextWrapping="Wrap" />
+                        <ListView x:Name="StartupList" SelectionMode="Single" MaxHeight="560" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="启用所选" Click="StartupEnable_Click" />
+                            <Button Content="禁用所选" Click="StartupDisable_Click" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- ===================== APPS ===================== -->
+                    <StackPanel x:Name="PageApps" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="软件" Style="{StaticResource PageTitleStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="AppsRefreshBtn" Content="刷新" Click="AppsRefresh_Click" />
+                            <TextBox x:Name="AppsSearchBox" PlaceholderText="筛选名称 / 发布者" Width="260" TextChanged="AppsSearch_TextChanged" />
+                            <ProgressRing x:Name="AppsRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="AppsStatusText" Style="{StaticResource RowDescStyle}" Text="" TextWrapping="Wrap" />
+                        <ListView x:Name="AppsList" SelectionMode="Single" MaxHeight="520" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="卸载所选" Click="AppsUninstall_Click" />
+                            <Button Content="静默卸载" Click="AppsUninstallQuiet_Click" />
+                            <Button Content="打开设置的应用列表" Click="AppsSettings_Click" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- ===================== SYSINFO ===================== -->
+                    <StackPanel x:Name="PageSysInfo" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="系统信息" Style="{StaticResource PageTitleStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="SysInfoRefreshBtn" Content="刷新" Click="SysInfoRefresh_Click" />
+                            <ProgressRing x:Name="SysInfoRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <TextBlock x:Name="SysInfoText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="" />
+                        </Border>
+                        <TextBlock Text="电池健康" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <TextBlock x:Name="BattHealthText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== DEVICE ===================== -->
+                    <StackPanel x:Name="PageDevice" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="设备与驱动" Style="{StaticResource PageTitleStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="DeviceRefreshBtn" Content="刷新" Click="DeviceRefresh_Click" />
+                            <Button Content="生成诊断报告" Click="DiagReport_Click" />
+                            <Button Content="打开报告文件夹" Click="DiagFolder_Click" />
+                            <ProgressRing x:Name="DeviceRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock x:Name="DeviceSummary" Style="{StaticResource RowDescStyle}" Text="" TextWrapping="Wrap" />
+                        <TextBlock Text="有问题的设备" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <ListView x:Name="DeviceList" SelectionMode="None" MaxHeight="260" />
+                        </Border>
+                        <TextBlock Text="第三方驱动" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <ListView x:Name="DriverList" SelectionMode="None" MaxHeight="260" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== HARDWARE ===================== -->
+                    <StackPanel x:Name="PageHw" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="硬件" Style="{StaticResource PageTitleStyle}" />
+
+                        <TextBlock Text="亮度" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Slider x:Name="BrightnessSlider" Width="320" Minimum="1" Maximum="100" StepFrequency="1" ValueChanged="Brightness_ValueChanged" />
+                                    <TextBlock x:Name="BrightnessText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" Text="直接写 WmiMonitorBrightnessMethods；不支持的面板会保持原值。" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="刷新率" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ComboBox x:Name="RefreshRateCombo" MinWidth="160" SelectionChanged="RefreshRate_SelectionChanged" />
+                                    <TextBlock x:Name="RefreshRateText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="HDR" Style="{StaticResource SectionHeaderStyle}" />
+                        <StackPanel x:Name="HdrRows" Spacing="4" />
+
+                        <TextBlock Text="护眼色温" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Slider x:Name="KelvinSlider" Width="320" Minimum="2000" Maximum="6500" StepFrequency="100" ValueChanged="Kelvin_ValueChanged" />
+                                    <TextBlock x:Name="KelvinText" VerticalAlignment="Center" Text="6500 K" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" Text="6500 K = 关闭；数值越低越暖。" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="GPU 模式" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ComboBox x:Name="GpuModeCombo" MinWidth="200" SelectionChanged="GpuMode_SelectionChanged" />
+                                    <TextBlock x:Name="GpuModeText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="自动亮度" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ToggleSwitch x:Name="AutoBrightToggle" OnContent="开" OffContent="关" MinWidth="0" Toggled="AutoBright_Toggled" />
+                                    <TextBlock x:Name="AutoBrightText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" Text="写电源方案 ADAPTBRIGHT（AC/DC 同时写）；改完请对照 Windows 设置 › 显示 复核。" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="色域（ICC 配置）" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ComboBox x:Name="IccCombo" MinWidth="320" SelectionChanged="Icc_SelectionChanged" />
+                                    <TextBlock x:Name="IccText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" Text="列出 C:\Windows\System32\spool\drivers\color 下的 .icm/.icc；写入需在 settings.ini 设 IccWriteEnabled=true。ICC 只影响读色彩管理的应用。" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="OLED 防护" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ToggleSwitch x:Name="OledDarkSwitch" OnContent="深色" OffContent="浅色" MinWidth="0" Toggled="OledDark_Toggled" />
+                                    <TextBlock x:Name="OledStateText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Slider x:Name="OledCeilingSlider" Width="320" Minimum="20" Maximum="100" StepFrequency="5" ValueChanged="OledCeiling_ValueChanged" />
+                                    <TextBlock x:Name="OledCeilingText" VerticalAlignment="Center" Text="60%" />
+                                    <Button Content="应用上限" Click="OledApply_Click" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" Text="开深色主题 + 把亮度压到上限；像素位移需要驱动层，这里不做。" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="风扇与传感器" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="SensorText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="—" />
+                                <TextBlock x:Name="FanText" Style="{StaticResource RowDescStyle}" Text="" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Content="风扇写探测" Click="FanProbe_Click" />
+                                    <TextBlock x:Name="FanProbeText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Slider x:Name="FanRpmSlider" Width="320" Minimum="0" Maximum="6000" StepFrequency="100"
+                                            ValueChanged="FanRpm_ValueChanged" />
+                                    <TextBlock x:Name="FanTargetText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Content="应用转速" Click="FanApply_Click" />
+                                    <Button Content="停止并交还 EC" Click="FanStop_Click" />
+                                    <Button Content="按曲线闭环" Click="FanCurve_Click" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" TextWrapping="Wrap"
+                                           Text="读转速走 BIOS FAN_GET 0x0802（已验证）。写转速必须先探测到可用命令字（本机 EC 多数不接受写入，探测失败时这里只会如实报错，不会乱写）。" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== SMART AUDIO ===================== -->
+                    <StackPanel x:Name="PageAudio" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="智慧音频" Style="{StaticResource PageTitleStyle}" />
+
+                        <TextBlock Text="输出模式" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="外放" VerticalAlignment="Center" Width="96" />
+                                    <ComboBox x:Name="AudioPlayOutCombo" MinWidth="180" SelectionChanged="AudioPlayOut_SelectionChanged" />
+                                    <TextBlock x:Name="AudioPlayOutText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="耳机" VerticalAlignment="Center" Width="96" />
+                                    <ComboBox x:Name="AudioHeadphoneCombo" MinWidth="180" SelectionChanged="AudioHeadphone_SelectionChanged" />
+                                    <TextBlock x:Name="AudioHeadphoneText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" TextWrapping="Wrap"
+                                           Text="写 HKCU\Software\HONOR\PCManager\SmartAudio 的 PlayOutEffect / HeadphoneSoundEffect（Spatial / Stereo / DTS）。" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="立体声风格（Stereo）" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ComboBox x:Name="AudioStereoCombo" MinWidth="200" SelectionChanged="AudioStereo_SelectionChanged" />
+                                    <TextBlock x:Name="AudioStereoText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" Text="StereoSoundStyle：0 Standard / 1 Vocal / 2 Music / 3 Film / 4 Game。" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="DTS 风格" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ComboBox x:Name="AudioDtsCombo" MinWidth="200" SelectionChanged="AudioDts_SelectionChanged" />
+                                    <TextBlock x:Name="AudioDtsText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" Text="DtsSoundStyle：0 Smart / 1 Vocal / 2 Music / 3 Film / 4 Game。" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="耳机类型" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <ComboBox x:Name="AudioEarphoneCombo" MinWidth="200" SelectionChanged="AudioEarphone_SelectionChanged" />
+                                    <TextBlock x:Name="AudioEarphoneText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDescStyle}" TextWrapping="Wrap" Text="EarphoneStyle：0 HeadPhone / 1 InEar / 2 Earbuds。" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="状态" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="AudioStatusText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="—" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Content="刷新状态" Click="AudioRefresh_Click" />
+                                    <Button Content="恢复默认" Click="AudioReset_Click" />
+                                    <TextBlock x:Name="AudioMsgText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===================== HONOR SERVICES ===================== -->
+                    <StackPanel x:Name="PageHonor" Spacing="4" Visibility="Collapsed">
+                        <TextBlock Text="荣耀服务" Style="{StaticResource PageTitleStyle}" />
+
+                        <TextBlock Text="说明" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <TextBlock Style="{StaticResource RowDescStyle}" TextWrapping="Wrap"
+                                           Text="列出荣耀电脑管家、HunterCamp、OSD、奇安信引擎等相关服务。禁用会停止服务并把启动类型改成「禁用」，同时结束残留的荣耀进程；恢复会按备份还原启动类型并重新启动服务。备份保存在 settings.ini 的 HonorSvcBackup 里。「关闭全部服务（保留 Magic 视界）」会禁用除 MagicAnimationService 之外的全部荣耀服务，把 Magic 视界服务设为自动启动并运行，同时写入当前用户的开机启动项（MagicAnimation\Launcher.exe start），让 Magic 视界随登录自动启动。" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="操作" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Content="一键禁用荣耀服务" Click="HonorDisable_Click" />
+                                    <Button Content="关闭全部服务（保留 Magic 视界）" Click="HonorDisableKeepMagic_Click" />
+                                    <Button Content="恢复荣耀服务（原版）" Click="HonorRestore_Click" />
+                                    <Button Content="刷新" Click="HonorRefresh_Click" />
+                                    <TextBlock x:Name="HonorMsgText" VerticalAlignment="Center" Text="—" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="服务状态" Style="{StaticResource SectionHeaderStyle}" />
+                        <Border Style="{StaticResource CardStyle}" Padding="24,16,24,16">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="HonorStatusText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="—" />
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </Grid>
