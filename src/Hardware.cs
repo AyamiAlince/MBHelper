@@ -49,10 +49,10 @@ namespace MBHelper
         {
             switch (m)
             {
-                case PerfMode.Eco: return "Экономия энергии";
-                case PerfMode.Balanced: return "Сбалансированный";
-                case PerfMode.Performance: return "Производительность";
-                default: return "Неизвестно";
+                case PerfMode.Eco: return "节能";
+                case PerfMode.Balanced: return "平衡";
+                case PerfMode.Performance: return "性能";
+                default: return "未知";
             }
         }
     }
@@ -166,6 +166,57 @@ namespace MBHelper
             return target;
         }
 
+        /// <summary>Refresh rates offered at the current resolution (Hz), ascending.</summary>
+        public static List<int> Rates()
+        {
+            var rates = new List<int>();
+            var cur = NewMode();
+            if (!Native.EnumDisplaySettings(null, Native.ENUM_CURRENT_SETTINGS, ref cur)) return rates;
+            var set = new SortedSet<int>();
+            for (int i = 0; ; i++)
+            {
+                var m = NewMode();
+                if (!Native.EnumDisplaySettings(null, i, ref m)) break;
+                if (m.dmPelsWidth == cur.dmPelsWidth && m.dmPelsHeight == cur.dmPelsHeight && m.dmBitsPerPel == cur.dmBitsPerPel && m.dmDisplayFrequency > 1)
+                    set.Add(m.dmDisplayFrequency);
+            }
+            rates.AddRange(set);
+            return rates;
+        }
+
+        /// <summary>Current refresh rate (Hz) of the primary display, -1 on failure.</summary>
+        public static int Current()
+        {
+            var cur = NewMode();
+            if (!Native.EnumDisplaySettings(null, Native.ENUM_CURRENT_SETTINGS, ref cur)) return -1;
+            return cur.dmDisplayFrequency;
+        }
+
+        /// <summary>Switch the built-in display to a specific refresh rate at the current resolution.</summary>
+        public static bool Set(int hz, out int before)
+        {
+            before = -1;
+            if (hz <= 0) return false;
+            var cur = NewMode();
+            if (!Native.EnumDisplaySettings(null, Native.ENUM_CURRENT_SETTINGS, ref cur)) return false;
+            before = cur.dmDisplayFrequency;
+            if (before == hz) return true;
+            var rates = new SortedSet<int>();
+            for (int i = 0; ; i++)
+            {
+                var m = NewMode();
+                if (!Native.EnumDisplaySettings(null, i, ref m)) break;
+                if (m.dmPelsWidth == cur.dmPelsWidth && m.dmPelsHeight == cur.dmPelsHeight && m.dmBitsPerPel == cur.dmBitsPerPel && m.dmDisplayFrequency > 1)
+                    rates.Add(m.dmDisplayFrequency);
+            }
+            if (!rates.Contains(hz)) return false;
+            cur.dmDisplayFrequency = hz;
+            cur.dmFields = Native.DM_DISPLAYFREQUENCY;
+            int r = Native.ChangeDisplaySettingsEx(null, ref cur, IntPtr.Zero, Native.CDS_UPDATEREGISTRY, IntPtr.Zero);
+            if (r != Native.DISP_CHANGE_SUCCESSFUL) { Log.Write("ChangeDisplaySettingsEx failed: " + r); return false; }
+            return true;
+        }
+
         static Native.DEVMODE NewMode()
         {
             var m = new Native.DEVMODE();
@@ -187,6 +238,44 @@ namespace MBHelper
             }
             catch (Exception ex) { Log.Write("brightness query error: " + ex.Message); }
             return -1;
+        }
+
+        /// <summary>Write built-in display brightness 0..100 through WmiMonitorBrightnessMethods.WmiSetBrightness.</summary>
+        public static bool Set(int percent)
+        {
+            if (percent < 0) percent = 0;
+            if (percent > 100) percent = 100;
+            try
+            {
+                bool wrote = false;
+                using (var s = new ManagementObjectSearcher(@"root\WMI", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE"))
+                    foreach (ManagementObject mo in s.Get())
+                    {
+                        var args = mo.GetMethodParameters("WmiSetBrightness");
+                        args["Timeout"] = (uint)0;
+                        args["Brightness"] = (byte)percent;
+                        mo.InvokeMethod("WmiSetBrightness", args, null);
+                        wrote = true;
+                    }
+                if (!wrote) return false;
+                // 部分面板 InvokeMethod 返回 null 但写入已生效，回读 CurrentBrightness 校验
+                int now = Get();
+                return now >= 0 && Math.Abs(now - percent) <= 2;
+            }
+            catch (Exception ex) { Log.Write("brightness set error: " + ex.Message); }
+            return false;
+        }
+
+        /// <summary>Step brightness by delta percent, clamped to 1..100. Returns false when the panel rejects the write.</summary>
+        public static bool Step(int delta, out int before)
+        {
+            before = Get();
+            if (before < 0) return false;
+            int target = before + delta;
+            if (target < 1) target = 1;
+            if (target > 100) target = 100;
+            if (target == before) return true;
+            return Set(target);
         }
     }
 

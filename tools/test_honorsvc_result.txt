@@ -1,0 +1,60 @@
+﻿=== before
+  GuardService  ·  Stopped / Auto  ·  Guard Service
+  HnUpdateService  ·  Running / Auto  ·  HONOR Update Service
+  HunterCampService  ·  Running / Auto  ·  HunterCampService
+  MagicAnimationService  ·  Running / Auto  ·  MagicAnimation Service
+  MBAMainService  ·  Running / Auto  ·  HONOR Windows Service
+  OSDServer  ·  Running / Auto  ·  OSD Service
+  QAXDefender.SDK  ·  Stopped / Auto  ·  QiAnXin SDK Defender Service
+  QaxEngManager  ·  Running / Auto  ·  QaxEngManager
+DISABLE ok=True
+停止 HnUpdateService：成功
+停止 HunterCampService：成功
+停止 MagicAnimationService：成功
+停止 MBAMainService：成功
+停止 OSDServer：成功
+停止 QaxEngManager：服务已停止
+禁用自启 GuardService：成功
+禁用自启 HnUpdateService：成功
+禁用自启 HunterCampService：成功
+禁用自启 MagicAnimationService：成功
+禁用自启 MBAMainService：成功
+禁用自启 OSDServer：成功
+禁用自启 QAXDefender.SDK：成功
+禁用自启 QaxEngManager：成功
+结束荣耀进程 9 个
+=== after disable
+  GuardService  ·  Stopped / Disabled  ·  Guard Service
+  HnUpdateService  ·  Stopped / Disabled  ·  HONOR Update Service
+  HunterCampService  ·  Stopped / Disabled  ·  HunterCampService
+  MagicAnimationService  ·  Stopped / Disabled  ·  MagicAnimation Service
+  MBAMainService  ·  Stopped / Disabled  ·  HONOR Windows Service
+  OSDServer  ·  Stopped / Disabled  ·  OSD Service
+  QAXDefender.SDK  ·  Stopped / Disabled  ·  QiAnXin SDK Defender Service
+  QaxEngManager  ·  Running / Disabled  ·  QaxEngManager
+RESTORE ok=True
+恢复自启 GuardService -> Automatic：成功
+恢复自启 HnUpdateService -> Automatic：成功
+启动 HnUpdateService：成功
+恢复自启 HunterCampService -> Automatic：成功
+启动 HunterCampService：成功
+恢复自启 MagicAnimationService -> Automatic：成功
+启动 MagicAnimationService：成功
+恢复自启 MBAMainService -> Automatic：成功
+启动 MBAMainService：成功
+恢复自启 OSDServer -> Automatic：成功
+启动 OSDServer：成功
+恢复自启 QAXDefender.SDK -> Automatic：成功
+恢复自启 QaxEngManager -> Automatic：成功
+启动 QaxEngManager：成功
+已启动荣耀电脑管家托盘
+已恢复原版荣耀服务；如托盘图标未出现，重新登录或手动打开荣耀电脑管家即可。
+=== after restore
+  GuardService  ·  Stopped / Auto  ·  Guard Service
+  HnUpdateService  ·  Running / Auto  ·  HONOR Update Service
+  HunterCampService  ·  Running / Auto  ·  HunterCampService
+  MagicAnimationService  ·  Running / Auto  ·  MagicAnimation Service
+  MBAMainService  ·  Running / Auto  ·  HONOR Windows Service
+  OSDServer  ·  Running / Auto  ·  OSD Service
+  QAXDefender.SDK  ·  Stopped / Auto  ·  QiAnXin SDK Defender Service
+  QaxEngManager  ·  Running / Auto  ·  QaxEngManager

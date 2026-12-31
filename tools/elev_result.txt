@@ -1,0 +1,2 @@
+IsAdmin=True
+ERR Unable to cast object of type 'System.Management.Automation.PSObject' to type 'System.Array'.

@@ -1,0 +1,23 @@
+﻿admin=True
+init=0
+mode=3 supLvl=5 lvlEn=1 cosSup=0 sysSup=0
+rpm start=2040
+SetCosFanStatus(1)=1
+rpm=2040
+AdjustSmartFan(0)=0 rpm=2040
+AdjustSmartFan(1)=0 rpm=2040
+AdjustSmartFan(2)=0 rpm=2040
+AdjustSmartFan(3)=0 rpm=2040
+AdjustSmartFan(4)=0 rpm=2040
+SetCostomFanData(zeros)=1
+SetCostomFanData(ramp)=1
+AdjustSmartFan(4)=0
+rpm=2040
+0D07 lv=3 -> 00 A0 00 00 00 00 00 00 00 00 00 00 
+rpm=2040
+SetFanFull(1)=1
+rpm=2040
+SetFanFull(0)=1
+SetCosFanStatus(0)=1
+AdjustSmartFan(0)=0
+rpm end=2040

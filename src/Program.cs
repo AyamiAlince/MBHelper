@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyTitle("MBHelper")]
 [assembly: System.Reflection.AssemblyProduct("MBHelper")]
-[assembly: System.Reflection.AssemblyDescription("Лёгкая замена PC Manager для ноутбуков MagicBook: OSD, режимы питания, лимит заряда")]
+[assembly: System.Reflection.AssemblyDescription("MagicBook 笔记本的轻量 PC Manager 替代品：OSD、电源模式、充电限制")]
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 
 namespace MBHelper
@@ -30,9 +30,13 @@ namespace MBHelper
             switch (cmd)
             {
                 case "--diag": return Diag.Run(args.Length > 1 && args[1] == "--quiet");
+                case "--diag-fan": return Diag.RunFan(args.Length > 1 && args[1] == "--quiet");
                 case "--osd-preview": return OsdPreview(args.Length > 1 ? args[1] : Config.Dir);
                 case "--install-autostart": return Autostart.Install(Application.ExecutablePath) ? 0 : 1;
                 case "--remove-autostart": return Autostart.Remove() ? 0 : 1;
+                case "--honor-disable": return HonorCli(0);
+                case "--honor-keep-magic": return HonorCli(1);
+                case "--honor-restore": return HonorCli(2);
             }
 
             bool created;
@@ -41,7 +45,7 @@ namespace MBHelper
             {
                 // already running in the tray: just open its window
                 if (!Ipc.Signal(Ipc.ShowSettings))
-                    MessageBox.Show("MBHelper уже запущен (значок в трее).", "MBHelper", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("MBHelper 已在运行（托盘图标）。", "MBHelper", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return 0;
             }
 
@@ -53,6 +57,18 @@ namespace MBHelper
             try { Application.Run(new TrayApp(cfg, openWindow)); }
             finally { ReleaseSingleInstance(); }
             return 0;
+        }
+
+        /// <summary>CLI helper: 0 = disable all, 1 = disable all except Magic 视界 (and its autostart), 2 = restore.</summary>
+        static int HonorCli(int mode)
+        {
+            string report;
+            bool ok;
+            if (mode == 2) ok = HonorServices.Restore(out report);
+            else if (mode == 1) ok = HonorServices.DisableKeepMagicView(out report);
+            else ok = HonorServices.Disable(out report);
+            try { System.IO.File.WriteAllText(System.IO.Path.Combine(Config.Dir, "honor-cli.txt"), report ?? "", System.Text.Encoding.UTF8); } catch { }
+            return ok ? 0 : 1;
         }
 
         public static void ReleaseSingleInstance()
@@ -71,19 +87,19 @@ namespace MBHelper
             {
                 new OsdItem { Icon = Glyph.Volume2, Level = 48 },
                 new OsdItem { Icon = Glyph.Mute, Level = 0 },
-                new OsdItem { Icon = Glyph.Mic, Text = "Микрофон выключен", Crossed = true },
-                new OsdItem { Icon = Glyph.Camera, Text = "Камера включена" },
-                new OsdItem { Icon = Glyph.Wifi, Text = "Wi-Fi выключен", Crossed = true },
-                new OsdItem { Icon = Glyph.Lightning, Text = "Режим производительности включён", Accent = Color.FromArgb(230, 130, 20) },
-                new OsdItem { Icon = Glyph.Leaf, Text = "Экономия энергии" },
-                new OsdItem { Icon = Glyph.Gauge, Text = "Сбалансированный" },
-                new OsdItem { Icon = Glyph.Keyboard, Text = "Низкая", Level = 50 },
-                new OsdItem { Icon = Glyph.Touchpad, Text = "Тачпад выключен", Crossed = true },
-                new OsdItem { Icon = Glyph.Windows, Text = "Клавиша Windows заблокирована", Crossed = true },
-                new OsdItem { Icon = Glyph.Charging, Text = "Зарядка до 90% (дозаряд с 70%)" },
-                new OsdItem { Icon = Glyph.Warning, Text = "USB-C: ошибка согласования питания (PD)" },
-                new OsdItem { Icon = Glyph.Monitor, Text = "Частота обновления 120 Гц" },
-                new OsdItem { Icon = Glyph.Lock, Text = "Fn-Lock включён" },
+                new OsdItem { Icon = Glyph.Mic, Text = "麦克风已关闭", Crossed = true },
+                new OsdItem { Icon = Glyph.Camera, Text = "摄像头已开启" },
+                new OsdItem { Icon = Glyph.Wifi, Text = "Wi-Fi 已关闭", Crossed = true },
+                new OsdItem { Icon = Glyph.Lightning, Text = "性能模式已开启", Accent = Color.FromArgb(230, 130, 20) },
+                new OsdItem { Icon = Glyph.Leaf, Text = "节能" },
+                new OsdItem { Icon = Glyph.Gauge, Text = "平衡" },
+                new OsdItem { Icon = Glyph.Keyboard, Text = "低", Level = 50 },
+                new OsdItem { Icon = Glyph.Touchpad, Text = "触控板已关闭", Crossed = true },
+                new OsdItem { Icon = Glyph.Windows, Text = "Windows 键已锁定", Crossed = true },
+                new OsdItem { Icon = Glyph.Charging, Text = "充至 90%（70% 起补电）" },
+                new OsdItem { Icon = Glyph.Warning, Text = "USB-C：电源协商 (PD) 错误" },
+                new OsdItem { Icon = Glyph.Monitor, Text = "刷新率 120 Hz" },
+                new OsdItem { Icon = Glyph.Lock, Text = "Fn-Lock 已开启" },
             };
             // a busy synthetic "desktop" so the acrylic blur is visible in the preview
             using (var bg = new Bitmap(1000, 160))
@@ -110,6 +126,31 @@ namespace MBHelper
     /// <summary>Read-only self check. Writes diag.txt; nothing on the machine is changed.</summary>
     static class Diag
     {
+        public static int RunFan(bool quiet)
+        {
+            var sb = new StringBuilder();
+            Action<string> w = delegate (string s) { sb.AppendLine(s); };
+            w("MBHelper fan diag " + DateTime.Now);
+            w("Elevated: " + Autostart.IsElevated());
+            int rpm0 = -1, rpm1 = -1;
+            try { rpm0 = Bios.GetFanRpm(0); rpm1 = Bios.GetFanRpm(1); } catch { }
+            w("fan0=" + rpm0 + " rpm, fan1=" + rpm1 + " rpm");
+            w("before: " + FanControl.Describe());
+            string err = null;
+            uint cmd = 0;
+            bool hit = false;
+            try { hit = FanControl.Probe(out cmd, out err); }
+            catch (Exception ex) { err = ex.Message; }
+            w("probe: " + (hit ? "HIT cmd=0x" + cmd.ToString("X4") : "no usable write command: " + (err ?? "?")));
+            try { rpm0 = Bios.GetFanRpm(0); rpm1 = Bios.GetFanRpm(1); } catch { }
+            w("after: fan0=" + rpm0 + " rpm, fan1=" + rpm1 + " rpm");
+            w("after: " + FanControl.Describe());
+            string path = Path.Combine(Config.Dir, "diag-fan.txt");
+            try { File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true)); } catch { }
+            if (!quiet) { try { Process.Start("notepad.exe", "\"" + path + "\""); } catch { } }
+            return hit ? 0 : 1;
+        }
+
         public static int Run(bool quiet)
         {
             var sb = new StringBuilder();
@@ -128,7 +169,7 @@ namespace MBHelper
 
             string err;
             bool bios = Bios.IsAvailable(out err);
-            w("BIOS WMI (OemWMIMethod): " + (bios ? "OK" : "недоступен: " + err));
+            w("BIOS WMI (OemWMIMethod): " + (bios ? "OK" : "不可用：" + err));
             if (bios)
             {
                 try
@@ -136,28 +177,28 @@ namespace MBHelper
                     byte[] r = Bios.Call(Bios.BATTERY_THRESH_GET, -1, -1);
                     w("  BATTERY_THRESH_GET raw[0..15]: " + Bios.Hex(r, 16));
                     int a, b;
-                    if (Bios.GetChargeThreshold(out a, out b)) w("  Лимит заряда: start=" + a + " end=" + b);
+                    if (Bios.GetChargeThreshold(out a, out b)) w("  充电限制：start=" + a + " end=" + b);
                     r = Bios.Call(Bios.FN_LOCK_GET, -1, -1);
                     w("  FN_LOCK_GET raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.GetFnLock());
                     r = Bios.Call(Bios.CHARGE_TURBO_GET, -1, -1);
                     int turbo = Bios.GetChargeTurbo();
-                    w("  CHARGE_TURBO_GET raw[0..15]: " + Bios.Hex(r, 16) + " => " + (turbo == 1 ? "ускорение зарядки вкл." : turbo == 0 ? "выкл." : "не поддерживается"));
+                    w("  CHARGE_TURBO_GET raw[0..15]: " + Bios.Hex(r, 16) + " => " + (turbo == 1 ? "快充已开启" : turbo == 0 ? "关" : "不支持"));
                     r = Bios.Call(Bios.PERF_MODE_GET, -1, -1);
                     w("  PERF_MODE_GET raw[0..15]: " + Bios.Hex(r, 16) + " => " + Bios.LaptopModeName(Bios.GetLaptopMode()));
                     r = Bios.Call(Bios.PERF_SUPPORT_GET, -1, -1);
-                    w("  PERF_SUPPORT_GET raw[0..15]: " + Bios.Hex(r, 16) + " => уровень " + Bios.GetPerfSupportLevel());
-                    foreach (var s in new[] { new { Id = Bios.SENSOR_CPU, Name = "процессор" }, new { Id = Bios.SENSOR_GPU, Name = "видеоядро" }, new { Id = Bios.SENSOR_BATTERY, Name = "батарея" } })
+                    w("  PERF_SUPPORT_GET raw[0..15]: " + Bios.Hex(r, 16) + " => 水平 " + Bios.GetPerfSupportLevel());
+                    foreach (var s in new[] { new { Id = Bios.SENSOR_CPU, Name = "CPU" }, new { Id = Bios.SENSOR_GPU, Name = "核显" }, new { Id = Bios.SENSOR_BATTERY, Name = "电池" } })
                     {
                         int t = Bios.GetTemperature(s.Id);
-                        w("  Температура (" + s.Name + ", датчик " + s.Id + "): " + (t == int.MinValue ? "нет" : t + " °C"));
+                        w("  温度 (" + s.Name + "，传感器 " + s.Id + "): " + (t == int.MinValue ? "否" : t + " °C"));
                     }
                     for (int fan = 0; fan < 2; fan++)
                     {
                         int rpm = Bios.GetFanRpm(fan);
-                        w("  Вентилятор " + (fan + 1) + ": " + (rpm < 0 ? "нет" : rpm + " об/мин"));
+                        w("  风扇 " + (fan + 1) + ": " + (rpm < 0 ? "否" : rpm + " rpm"));
                     }
                     int lid = Bios.GetLidPowerOn();
-                    w("  Включение при открытии крышки: " + (lid == 1 ? "вкл." : lid == 0 ? "выкл." : "не поддерживается"));
+                    w("  开盖自动开机：" + (lid == 1 ? "开" : lid == 0 ? "关" : "不支持"));
 
                     // Read-only probes for opcodes discovered in Honor PC Manager v19/v20
                     r = Bios.RawQuery(Bios.KBD_BL_GET, -1, -1);
@@ -169,7 +210,7 @@ namespace MBHelper
                     r = Bios.RawQuery(Bios.CAM_STATUS_GET, -1, -1);
                     int camSt, camDir;
                     bool camOk = Bios.GetCameraPhysicalStatus(out camSt, out camDir);
-                    w("  CAM_STATUS_GET (0x3706) raw[0..15]: " + Bios.Hex(r, 16) + (camOk ? " => storage=" + camSt + " dir=" + camDir : " => не поддерживается"));
+                    w("  CAM_STATUS_GET (0x3706) raw[0..15]: " + Bios.Hex(r, 16) + (camOk ? " => storage=" + camSt + " dir=" + camDir : " => 不支持"));
                     r = Bios.GetAmdPowerLimit(-1);
                     w("  AMD_PL_GET (0x0607) raw[0..15]: " + Bios.Hex(r, 16));
                     r = Bios.GetBootInfo();
@@ -193,22 +234,22 @@ namespace MBHelper
                 var hk = new HotkeyWatcher();
                 hk.Start();
                 hk.Stop();
-                w("Подписка на OemWMIEvent: OK");
+                w("订阅 OemWMIEvent：OK");
             }
-            catch (Exception ex) { w("Подписка на OemWMIEvent: ошибка: " + ex.Message); }
+            catch (Exception ex) { w("订阅 OemWMIEvent：错误：" + ex.Message); }
 
-            w("Схема питания «Сбалансированная»: " + PowerMode.IsBalancedPlanActive());
-            w("Режим питания Windows: " + PowerMode.Get());
-            try { bool muted; w("Громкость: " + Audio.ChangeVolume(0, out muted) + "%, mute=" + muted); } catch (Exception ex) { w("Audio error: " + ex.Message); }
-            try { w("Все микрофоны выключены: " + Audio.AreMicsMuted()); } catch (Exception ex) { w("Mic error: " + ex.Message); }
+            w("电源计划「平衡」：" + PowerMode.IsBalancedPlanActive());
+            w("Windows 电源模式：" + PowerMode.Get());
+            try { bool muted; w("音量：" + Audio.ChangeVolume(0, out muted) + "%, mute=" + muted); } catch (Exception ex) { w("Audio error: " + ex.Message); }
+            try { w("所有麦克风已关闭：" + Audio.AreMicsMuted()); } catch (Exception ex) { w("Mic error: " + ex.Message); }
             try { w("Wi-Fi radio: " + WifiRadio.GetState()); } catch (Exception ex) { w("Wi-Fi error: " + ex.Message); }
-            w("Камера присутствует: " + Camera.IsPresent());
+            w("摄像头存在：" + Camera.IsPresent());
             bool ac, ch;
-            w("Батарея: " + Battery.Percent(out ac, out ch) + "%, сеть=" + ac + ", заряжается=" + ch);
+            w("电池：" + Battery.Percent(out ac, out ch) + "%，外接电源=" + ac + "，充电中=" + ch);
 
             string[] honor = { "OSD_Daemon", "MBAMessageCenter", "PCManager", "PCManagerTray", "HnPerfPowerNexus", "PCManagerMainService", "qaxdefender" };
             foreach (var n in honor)
-                if (Process.GetProcessesByName(n).Length > 0) w("ВНИМАНИЕ: запущен " + n + ".exe — PC Manager будет обрабатывать клавиши параллельно");
+                if (Process.GetProcessesByName(n).Length > 0) w("警告：正在运行 " + n + ".exe — PC Manager 会并行处理按键");
 
             string path = Path.Combine(Config.Dir, "diag.txt");
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));

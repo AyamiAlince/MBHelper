@@ -1,0 +1,22 @@
+﻿admin=True
+init=0
+mode=3 lvlSup=5 lvlEn=1 hnFan=2040
+rpm(start)=2040
+AdjustSmartFan(4) ret=0
+  t+1s rpm=2040 hn=2040
+  t+2s rpm=2040 hn=2040
+  t+3s rpm=2040 hn=2040
+  t+4s rpm=2040 hn=2040
+  t+5s rpm=2040 hn=2040
+  t+6s rpm=2040 hn=2040
+  t+7s rpm=2040 hn=2040
+  t+8s rpm=2040 hn=2040
+AdjustSmartFan(0) ret=0
+rpm(restore)=2040
+SetFanFull(1) ret=1
+  full t+1s rpm=2040
+  full t+2s rpm=2040
+  full t+3s rpm=2040
+  full t+4s rpm=2040
+  full t+5s rpm=2040
+SetFanFull(0) ret=1

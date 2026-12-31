@@ -20,18 +20,20 @@ if not exist "%OUT%" mkdir "%OUT%"
 
 set DOTNET_EXE=
 for /f "delims=" %%i in ('where dotnet 2^>nul') do if not defined DOTNET_EXE set "DOTNET_EXE=%%i"
-if defined DOTNET_EXE (
-  "%DOTNET_EXE%" --list-sdks 2>nul | findstr /r "." >nul
-  if errorlevel 1 set DOTNET_EXE=
-)
-if not defined DOTNET_EXE if exist "%USERPROFILE%\.dotnet\dotnet.exe" (
-  "%USERPROFILE%\.dotnet\dotnet.exe" --list-sdks 2>nul | findstr /r "." >nul
-  if not errorlevel 1 (
-    set "DOTNET_EXE=%USERPROFILE%\.dotnet\dotnet.exe"
-    set "DOTNET_ROOT=%USERPROFILE%\.dotnet"
-    set "PATH=%USERPROFILE%\.dotnet;%PATH%"
-  )
-)
+if not defined DOTNET_EXE goto try_local_dotnet
+"%DOTNET_EXE%" --list-sdks 2>nul | findstr /r "." >nul
+if errorlevel 1 set DOTNET_EXE=
+if defined DOTNET_EXE goto dotnet_ready
+
+:try_local_dotnet
+if not exist "%USERPROFILE%\.dotnet\dotnet.exe" goto dotnet_ready
+"%USERPROFILE%\.dotnet\dotnet.exe" --list-sdks 2>nul | findstr /r "." >nul
+if errorlevel 1 goto dotnet_ready
+set "DOTNET_EXE=%USERPROFILE%\.dotnet\dotnet.exe"
+set "DOTNET_ROOT=%USERPROFILE%\.dotnet"
+set "PATH=%USERPROFILE%\.dotnet;%PATH%"
+
+:dotnet_ready
 
 if "%PORTABLE%"=="0" goto build_slim
 
@@ -42,7 +44,7 @@ if not defined DOTNET_EXE (
     /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Xml.dll ^
     src\*.cs
   if errorlevel 1 exit /b 1
-  echo Built %OUT%\MBHelper.exe (tray-only)
+  echo Built %OUT%\MBHelper.exe - tray-only
   exit /b 0
 )
 

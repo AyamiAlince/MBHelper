@@ -42,10 +42,77 @@ namespace MBHelper
         {
             switch (Normalize(mode))
             {
-                case "low": return "Мягкий (5000K)";
-                case "medium": return "Тёплый (4000K)";
-                case "high": return "Чтение (3200K)";
-                default: return "Выкл.";
+                case "low": return "柔和 (5000K)";
+                case "medium": return "暖色 (4000K)";
+                case "high": return "阅读 (3200K)";
+                default: return "关";
+            }
+        }
+
+        /// <summary>Clamp a colour temperature to the supported 2000..6500 K range (6500 = neutral/off).</summary>
+        public static int NormalizeKelvin(int kelvin)
+        {
+            if (kelvin < 2000) kelvin = 2000;
+            if (kelvin > 6500) kelvin = 6500;
+            return kelvin;
+        }
+
+        /// <summary>RGB gains for a blackbody-like white point at the given Kelvin, relative to 6500K neutral.</summary>
+        public static double[] GainsForKelvin(int kelvin)
+        {
+            kelvin = NormalizeKelvin(kelvin);
+            if (kelvin >= 6500) return new[] { 1.00, 1.00, 1.00 };
+            // Tanner Helland approximation, normalised so the red channel stays at 1.0.
+            double t = kelvin / 100.0;
+            double r = t <= 66 ? 255.0 : 329.698727446 * Math.Pow(t - 60, -0.1332047592);
+            double g = t <= 66 ? 99.4708025861 * Math.Log(t) - 161.1195681661
+                               : 288.1221695283 * Math.Pow(t - 60, -0.0755148492);
+            double b = t >= 66 ? 255.0 : t <= 19 ? 0.0 : 138.5177312231 * Math.Log(t - 10) - 305.0447927307;
+            r = Math.Max(0, Math.Min(255, r));
+            g = Math.Max(0, Math.Min(255, g));
+            b = Math.Max(0, Math.Min(255, b));
+            double rr = r <= 0 ? 1.0 : r;
+            return new[] { 1.00, Math.Max(0, Math.Min(1.0, g / rr)), Math.Max(0, Math.Min(1.0, b / rr)) };
+        }
+
+        /// <summary>Apply a Kelvin-based colour temperature (2000..6500); 6500 K restores the original ramp.</summary>
+        public static bool ApplyKelvin(int kelvin)
+        {
+            kelvin = NormalizeKelvin(kelvin);
+            if (kelvin >= 6500) return Restore();
+            return ApplyGains(GainsForKelvin(kelvin), "kelvin-" + kelvin);
+        }
+
+        static bool ApplyGains(double[] gains, string label)
+        {
+            lock (sync)
+            {
+                IntPtr hdc = GetDC(IntPtr.Zero);
+                if (hdc == IntPtr.Zero) return false;
+                try
+                {
+                    if (!hasOriginal)
+                    {
+                        var cur = new RAMP { Red = new ushort[256], Green = new ushort[256], Blue = new ushort[256] };
+                        if (GetDeviceGammaRamp(hdc, ref cur)) { originalRamp = cur; hasOriginal = true; }
+                        else originalRamp = BuildIdentity();
+                    }
+                    RAMP target = ScaleRamp(originalRamp, gains);
+                    bool ok = SetDeviceGammaRamp(hdc, ref target);
+                    if (ok)
+                    {
+                        applied = true;
+                        currentMode = label;
+                    }
+                    else Log.Write("EyeCare SetDeviceGammaRamp({0}) failed", label);
+                    return ok;
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("EyeCare apply error: " + ex.Message);
+                    return false;
+                }
+                finally { ReleaseDC(IntPtr.Zero, hdc); }
             }
         }
 
@@ -137,6 +204,14 @@ namespace MBHelper
                     ReleaseDC(IntPtr.Zero, hdc);
                 }
             }
+        }
+
+        /// <summary>Kelvin wins over the preset mode while it is below 6500 K.</summary>
+        public static bool ApplyConfigured(Config cfg)
+        {
+            int k = (int)cfg.Num("EyeCareKelvin", 6500);
+            if (k < 6500) return ApplyKelvin(k);
+            return Apply(cfg.Get("EyeCareMode"));
         }
 
         public static bool Restore()

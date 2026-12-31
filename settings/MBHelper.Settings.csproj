@@ -21,7 +21,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
-    <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>zh-CN;en</SatelliteResourceLanguages>
     <Version>2.0.0</Version>
     <Product>MBHelper</Product>
     <NoWarn>$(NoWarn);CA1416;CS0618</NoWarn>
@@ -48,6 +48,28 @@
     <Compile Include="..\src\Keys.cs" Link="Shared\Keys.cs" />
     <Compile Include="..\src\EyeCare.cs" Link="Shared\EyeCare.cs" />
     <Compile Include="..\src\NfcTag.cs" Link="Shared\NfcTag.cs" />
+    <Compile Include="..\src\SysInfo.cs" Link="Shared\SysInfo.cs" />
+    <Compile Include="..\src\SysCheck.cs" Link="Shared\SysCheck.cs" />
+    <Compile Include="..\src\JunkScanner.cs" Link="Shared\JunkScanner.cs" />
+    <Compile Include="..\src\StartupItems.cs" Link="Shared\StartupItems.cs" />
+    <Compile Include="..\src\AppInventory.cs" Link="Shared\AppInventory.cs" />
+    <Compile Include="..\src\ProcessTools.cs" Link="Shared\ProcessTools.cs" />
+    <Compile Include="..\src\DeviceCheck.cs" Link="Shared\DeviceCheck.cs" />
+    <Compile Include="..\src\DeviceDiag.cs" Link="Shared\DeviceDiag.cs" />
+    <Compile Include="..\src\DiagReport.cs" Link="Shared\DiagReport.cs" />
+    <Compile Include="..\src\FanControl.cs" Link="Shared\FanControl.cs" />
+    <Compile Include="..\src\GpuMode.cs" Link="Shared\GpuMode.cs" />
+    <Compile Include="..\src\Display.cs" Link="Shared\Display.cs" />
+    <Compile Include="..\src\ColorProfile.cs" Link="Shared\ColorProfile.cs" />
+    <Compile Include="..\src\Sensors.cs" Link="Shared\Sensors.cs" />
+    <Compile Include="..\src\Nvml.cs" Link="Shared\Nvml.cs" />
+    <Compile Include="..\src\NetMonitor.cs" Link="Shared\NetMonitor.cs" />
+    <Compile Include="..\src\PopupGuard.cs" Link="Shared\PopupGuard.cs" />
+    <Compile Include="..\src\ScreenTools.cs" Link="Shared\ScreenTools.cs" />
+    <Compile Include="..\src\Launcher.cs" Link="Shared\Launcher.cs" />
+    <Compile Include="..\src\InputSend.cs" Link="Shared\InputSend.cs" />
+    <Compile Include="..\src\SmartAudio.cs" Link="Shared\SmartAudio.cs" />
+    <Compile Include="..\src\HonorServices.cs" Link="Shared\HonorServices.cs" />
   </ItemGroup>
 
   <!-- icons drawn by tools\icons\make-icons.cmd: the window/taskbar icon and the picture in the custom title bar -->
